@@ -1,5 +1,9 @@
 @extends('layouts.app')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::CadreDisposition);
+@endphp
+
 <style>
     .a4-results-table thead th,.a4-movement-table thead th{font-weight:700}
     .a4-results-table th,.a4-results-table td,.a4-movement-table th,.a4-movement-table td{text-align:center;vertical-align:middle}
@@ -27,10 +31,10 @@
     </form><div class="small text-secondary mt-3">Filtered results: {{ number_format($results->total()) }}</div></div>
     <div class="table-responsive"><table class="table table-vcenter mb-0 a4-results-table"><thead><tr><th>SL</th><th>Reg</th><th>Cadre Code</th><th>Cadre Abbreviation</th><th>Choice</th><th>Merit</th><th>Basis</th><th>Movement</th><th>Original Cadre</th><th>Original Choice</th><th>Reason</th></tr></thead><tbody>
     @forelse($results as $row)<tr>
-        <td>{{ $results->firstItem()+$loop->index }}</td><td class="a4-reg-cell"><strong>{{ $row->reg }}</strong></td><td><strong>{{ $row->cadre_code }}</strong></td><td><strong>{{ $abbreviationByCode->get((int)$row->cadre_code,'—') }}</strong></td>
+        <td>{{ $results->firstItem()+$loop->index }}</td><td class="a4-reg-cell"><strong>{{ $coded ? '****' : ($row->reg) }}</strong></td><td><strong>{{ $coded ? '****' : ($row->cadre_code) }}</strong></td><td><strong>{{ $coded ? '****' : ($abbreviationByCode->get((int)$row->cadre_code,'—')) }}</strong></td>
         <td>#{{ str_pad((string)$row->choice_position,2,'0',STR_PAD_LEFT) }}</td><td>{{ number_format($row->merit_position) }}</td><td><span class="badge bg-{{ $row->allocation_basis==='MQ'?'azure':'purple' }}-lt">{{ $row->allocation_basis }}</span></td>
         <td><span class="badge bg-{{ $row->movement_type==='SHIFTED'?'orange':($row->movement_type==='NM'?'blue':'secondary') }}-lt">{{ $row->movement_type }}</span></td>
-        <td>{{ $row->original_cadre_code ?: '—' }}@if($row->original_allocation_basis) <span class="text-secondary">({{ $row->original_allocation_basis }})</span>@endif</td><td>{{ $row->original_choice_position ? '#'.str_pad((string)$row->original_choice_position,2,'0',STR_PAD_LEFT) : '—' }}</td><td><code>{{ $row->decision_reason }}</code></td>
+        <td>{{ $coded ? '****' : ($row->original_cadre_code ?: '—') }}@if($row->original_allocation_basis) <span class="text-secondary">({{ $row->original_allocation_basis }})</span>@endif</td><td>{{ $row->original_choice_position ? '#'.str_pad((string)$row->original_choice_position,2,'0',STR_PAD_LEFT) : '—' }}</td><td><code>{{ $row->decision_reason }}</code></td>
     </tr>@empty<tr><td colspan="11" class="text-center text-secondary py-4">No matching A4 result.</td></tr>@endforelse
     </tbody></table></div>@if($results->hasPages())<div class="card-footer">{{ $results->links() }}</div>@endif
 </div>
@@ -45,10 +49,10 @@
             <td>{{ $event->sequence_no }}</td>
             <td>{{ $event->iteration_no }}</td>
             <td>@if($operator){{ $event->actor_id }} - {{ $operator->name }}@elseif($event->actor_id){{ $event->actor_id }} - Unknown Operator @else System @endif</td>
-            <td><strong>{{ $movementRegistrationNumbers->get((int) $event->registration_id, '—') }}</strong></td>
+            <td><strong>{{ $coded ? '****' : $movementRegistrationNumbers->get((int) $event->registration_id, '—') }}</strong></td>
             <td>{{ $event->event }}</td>
-            <td>{{ $event->from_cadre_code ?: '—' }}@if($fromAbbr !== '') - {{ $fromAbbr }}@endif @if($event->from_basis)/ {{ $event->from_basis }}@endif</td>
-            <td>{{ $event->to_cadre_code ?: '—' }}@if($toAbbr !== '') - {{ $toAbbr }}@endif @if($event->to_basis)/ {{ $event->to_basis }}@endif</td>
+            <td>{{ $coded ? '****' : ($event->from_cadre_code ?: '—') }}@if(!$coded && $fromAbbr !== '') - {{ $fromAbbr }}@endif @if($event->from_basis)/ {{ $event->from_basis }}@endif</td>
+            <td>{{ $coded ? '****' : ($event->to_cadre_code ?: '—') }}@if(!$coded && $toAbbr !== '') - {{ $toAbbr }}@endif @if($event->to_basis)/ {{ $event->to_basis }}@endif</td>
             <td>{{ $event->target_merit_position ? number_format($event->target_merit_position) : '—' }}</td>
             <td>{{ $event->movement_type ?: '—' }}</td>
             <td><code>{{ $event->reason }}</code></td>

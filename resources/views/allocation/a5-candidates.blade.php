@@ -1,5 +1,9 @@
 @extends('layouts.app')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::CadreDisposition);
+@endphp
+
 <style>
     .a5-candidate-table th,.a5-candidate-table td{text-align:center;vertical-align:middle}
     .a5-candidate-table .a5-reg-cell{text-align:left!important}
@@ -32,8 +36,8 @@
         @php $abbr=(string)$abbreviationByCode->get((int)$row->cadre_code,'—'); @endphp
         <tr>
             <td>{{ $results->firstItem()+$loop->index }}</td>
-            <td class="a5-reg-cell fw-bold">{{ $row->reg }}</td>
-            <td><strong>{{ $row->cadre_code }} - {{ $abbr }}</strong></td>
+            <td class="a5-reg-cell fw-bold">{{ $coded ? '****' : ($row->reg) }}</td>
+            <td><strong>{{ $coded ? '****' : $row->cadre_code.' - '.($abbr) }}</strong></td>
             <td>{{ $row->merit_position !== null ? number_format((int) $row->merit_position) : '—' }}</td>
             <td>{{ $row->allocation_basis }}</td>
             @foreach(['bachelor_status','prs_status','technical_status','quota_status'] as $field)<td><span class="badge bg-{{ $row->$field==='PASS'?'success':($row->$field==='FAIL'?'danger':'secondary') }}-lt">{{ $row->$field }}</span></td>@endforeach

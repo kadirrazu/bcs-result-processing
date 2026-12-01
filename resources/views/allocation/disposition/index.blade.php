@@ -1,7 +1,12 @@
 @extends('layouts.app')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::CadreDisposition);
+@endphp
+
 <div class="page-header"><div class="container-xl"><div class="row align-items-center"><div class="col"><h2 class="page-title">A7 — Result Disposition / Publication Control</h2><div class="text-secondary">Post-allocation publication control. WITHHELD/CANCELLED never releases a seat and never reruns Allocation.</div></div><div class="col-auto ms-auto"><a class="btn btn-outline-secondary" href="{{ route('allocation.index') }}">Back to Allocation</a></div></div></div></div>
 <div class="page-body"><div class="container-xl">
+@include('decode.switch', ['module' => \App\Enums\ResultVisibilityModule::CadreDisposition])
 @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 <div class="card mb-3">
@@ -29,7 +34,7 @@
 </form>
 </div>
 <div class="table-responsive"><table class="table table-vcenter mb-0"><thead><tr><th>Reg</th><th>Name</th><th>Allocated Cadre</th><th>Status</th><th>Reason</th><th>Operator</th><th>Changed</th><th></th></tr></thead><tbody>
-@forelse($rows as $row) @php($effective = strtoupper((string)($row->disposition_status ?: 'ACTIVE'))) <tr><td><strong>{{ $row->reg }}</strong></td><td>{{ $row->candidate_name }}</td><td>{{ $row->cadre_code }} - {{ $abbr->get((int)$row->cadre_code,'—') }}</td><td><span class="badge bg-{{ $effective==='ACTIVE'?'success':($effective==='WITHHELD'?'warning':'danger') }}-lt">{{ $effective }}</span></td><td class="text-wrap" style="max-width:360px">{{ $row->disposition_reason ?: '—' }}</td><td>@if($row->disposition_changed_by){{ $row->disposition_changed_by }} - {{ $operators->get($row->disposition_changed_by,'Unknown') }}@else System Default @endif</td><td>{{ $row->disposition_changed_at ? \Carbon\Carbon::parse($row->disposition_changed_at)->format('d-m-Y h:i A') : '—' }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ route('allocation.disposition.show',$row->registration_id) }}">Review / Change</a></td></tr>
+@forelse($rows as $row) @php($effective = strtoupper((string)($row->disposition_status ?: 'ACTIVE'))) <tr><td><strong>{{ $coded ? '****' : ($row->reg) }}</strong></td><td>{{ $coded ? '****' : ($row->candidate_name) }}</td><td>{{ $coded ? '****' : $row->cadre_code.' - '.($abbr->get((int)$row->cadre_code,'—')) }}</td><td><span class="badge bg-{{ $effective==='ACTIVE'?'success':($effective==='WITHHELD'?'warning':'danger') }}-lt">{{ $effective }}</span></td><td class="text-wrap" style="max-width:360px">{{ $row->disposition_reason ?: '—' }}</td><td>@if($row->disposition_changed_by){{ $row->disposition_changed_by }} - {{ $operators->get($row->disposition_changed_by,'Unknown') }}@else System Default @endif</td><td>{{ $row->disposition_changed_at ? \Carbon\Carbon::parse($row->disposition_changed_at)->format('d-m-Y h:i A') : '—' }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ route('allocation.disposition.show',$row->registration_id) }}">Review / Change</a></td></tr>
 @empty<tr><td colspan="8" class="text-center text-secondary py-4">No allocated candidates matched.</td></tr>@endforelse
 </tbody></table></div>@if($rows->hasPages())<div class="card-footer">{{ $rows->links() }}</div>@endif
 </div></div></div></div>

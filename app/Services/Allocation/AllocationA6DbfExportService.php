@@ -2,6 +2,8 @@
 
 namespace App\Services\Allocation;
 
+use App\Enums\ResultVisibilityModule;
+
 use App\Models\AllocationA4Result;
 use App\Models\AllocationA5Run;
 use App\Models\ChoiceOptimizationHistoricalChoice;
@@ -33,6 +35,7 @@ final class AllocationA6DbfExportService
         string $outputPath,
         ?string $examName = null,
         ?callable $progress = null,
+        bool $coded = false,
     ): array {
         $scope = strtolower(trim($scope));
         if (! in_array($scope, ['tabulated', 'allocated'], true)) {
@@ -47,10 +50,16 @@ final class AllocationA6DbfExportService
         $data = $this->preload($a5, $registrationIds);
         $total = $sourceRows->count();
 
-        $rows = function () use ($sourceRows, $data): \Generator {
+        $rows = function () use ($sourceRows, $data, $coded): \Generator {
             foreach ($sourceRows as $source) {
                 $registrationId = (int) $source->registration_id;
-                yield $this->row($registrationId, (string) $source->reg, $data);
+                $row = $this->row($registrationId, (string) $source->reg, $data);
+                if ($coded) {
+                    $row['REG'] = ResultVisibilityModule::MASK;
+                    $row['CADRE_CODE'] = null; // Keep the legacy numeric DBF field type.
+                    $row['CADRE_ABBR'] = $row['CADRE_ABBR'] === '' ? '' : ResultVisibilityModule::MASK;
+                }
+                yield $row;
             }
         };
 

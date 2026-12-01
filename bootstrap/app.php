@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         | performs route bindings or validation-related database queries.
         |
         */
+        $middleware->trimStrings(except: ['credentials.*.password']);
+
         $middleware->appendToPriorityList(
             StartSession::class,
             EnsureExaminationSelected::class,
@@ -38,6 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['credentials']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );

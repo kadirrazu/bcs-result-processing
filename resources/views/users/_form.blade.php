@@ -109,33 +109,39 @@
             @endunless
         </label>
 
-        <input
-            type="password"
-            id="password"
-            name="password"
-            class="form-control @error('password') is-invalid @enderror"
-            @required(! $editing)
-        >
+        <div class="input-group input-group-flat">
+            <input
+                type="password"
+                id="password"
+                name="password"
+                class="form-control @error('password') is-invalid @enderror"
+                @required(! $editing)
+            >
+            @include('decode.password-toggle', ['target' => 'password', 'label' => 'password'])
+        </div>
 
         @if ($editing)
             <small class="form-hint">Leave blank to keep the current password.</small>
         @endif
 
         @error('password')
-            <div class="invalid-feedback">{{ $message }}</div>
+            <div class="invalid-feedback d-block">{{ $message }}</div>
         @enderror
     </div>
 
     <div class="col-md-6">
         <label for="password_confirmation" class="form-label">Confirm Password</label>
 
-        <input
-            type="password"
-            id="password_confirmation"
-            name="password_confirmation"
-            class="form-control"
-            @required(! $editing)
-        >
+        <div class="input-group input-group-flat">
+            <input
+                type="password"
+                id="password_confirmation"
+                name="password_confirmation"
+                class="form-control"
+                @required(! $editing)
+            >
+            @include('decode.password-toggle', ['target' => 'password_confirmation', 'label' => 'password confirmation'])
+        </div>
     </div>
 
     <div class="col-12">

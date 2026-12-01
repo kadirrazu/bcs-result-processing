@@ -6,6 +6,7 @@
     <div class="col-auto ms-auto"><a class="btn btn-outline-secondary" href="{{ route('written.final-result.category') }}">Back to Final Result</a></div>
 </div></div></div>
 <div class="page-body"><div class="container-xl">
+@include('decode.switch', ['module' => \App\Enums\ResultVisibilityModule::WrittenFinal])
 @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
 <div class="row row-cards">
 <div class="col-lg-7"><div class="card"><div class="card-header"><h3 class="card-title">Create publishing document</h3></div><div class="card-body">

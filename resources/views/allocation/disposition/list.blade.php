@@ -2,6 +2,10 @@
 @section('title', 'A7 — '.$status.' Candidate List')
 
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::CadreDisposition);
+@endphp
+
 <style>
 @media print{
     .no-print,.navbar,.page-header .btn{display:none!important}
@@ -93,10 +97,10 @@
                 @forelse($rows as $row)
                     <tr>
                         <td class="text-center">{{ $loop->iteration }}</td>
-                        <td><strong>{{ $row->reg }}</strong></td>
-                        <td>{{ $row->candidate_name }}</td>
+                        <td><strong>{{ $coded ? '****' : ($row->reg) }}</strong></td>
+                        <td>{{ $coded ? '****' : ($row->candidate_name) }}</td>
                         <td>{{ $row->candidate_birth_date ? \Carbon\Carbon::parse($row->candidate_birth_date)->format('d-m-Y') : '—' }}</td>
-                        <td><strong>{{ $row->cadre_code }} - {{ $abbr->get((int)$row->cadre_code, '—') }}</strong></td>
+                        <td><strong>{{ $coded ? '****' : $row->cadre_code.' - '.($abbr->get((int)$row->cadre_code, '—')) }}</strong></td>
                         <td class="text-center">{{ $row->merit_position ?? '—' }}</td>
                         <td class="text-center">{{ strtoupper((string)$row->allocation_basis) }}</td>
                         <td class="text-center">

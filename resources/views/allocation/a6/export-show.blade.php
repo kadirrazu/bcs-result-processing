@@ -25,7 +25,7 @@
             <div class="alert alert-success">{{ session('success') }}</div>
         @endif
         @if($outdated)
-            <div class="alert alert-warning"><strong>OUTDATED:</strong> A7 publication status changed after this export was generated. Download is blocked; regenerate the report from the current publication state.</div>
+            <div class="alert alert-warning"><strong>OUTDATED:</strong> Publication status or result visibility changed after this export was generated. Download is blocked; regenerate the report from the current publication state.</div>
         @endif
 
         @php

@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Enums\ResultVisibilityModule;
+
 use App\Models\AllocationA5Run;
 use App\Models\Examination;
 use App\Models\ReportingExportRun;
@@ -45,6 +47,7 @@ final class ProcessAllocationVerificationPdfExport implements ShouldQueue
         ReportExportFileStore $files,
     ): void {
         $exam = Examination::query()->findOrFail($this->examinationId);
+        $coded = ! $exam->isDecoded(ResultVisibilityModule::CadreDisposition);
         $connections->configure($exam);
 
         try {
@@ -111,7 +114,7 @@ final class ProcessAllocationVerificationPdfExport implements ShouldQueue
                 );
 
                 $generated = $pdf->generate(
-                    $data,
+                    $data + ['coded' => $coded],
                     (string) $exam->name,
                     $type,
                     $cadreCode,
@@ -133,6 +136,10 @@ final class ProcessAllocationVerificationPdfExport implements ShouldQueue
                 'file_path' => $path,
                 'file_name' => (string) $generated['filename'],
                 'file_mime' => 'application/pdf',
+                'source_snapshot' => json_encode(
+                    array_replace((array) $run->source_snapshot, ['result_coded' => $coded]),
+                    JSON_THROW_ON_ERROR
+                ),
                 'file_hash' => hash_file('sha256', $path) ?: null,
                 'completed_at' => now(),
                 'failure_message' => null,

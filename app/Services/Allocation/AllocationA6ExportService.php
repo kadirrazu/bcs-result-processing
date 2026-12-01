@@ -2,6 +2,8 @@
 
 namespace App\Services\Allocation;
 
+use App\Enums\ResultVisibilityModule;
+
 use App\Models\AllocationA4Result;
 use App\Models\AllocationA5Run;
 use App\Models\AllocationA6ExportAudit;
@@ -39,6 +41,16 @@ use ZipArchive;
  */
 final class AllocationA6ExportService
 {
+    private bool $coded = false;
+
+    public function forCodedResult(bool $coded): self
+    {
+        $export = clone $this;
+        $export->coded = $coded;
+
+        return $export;
+    }
+
     public function __construct(
         private readonly AllocationA6ReportService $reports,
         private readonly AllocationA6ExcelFieldCatalog $fieldCatalog,
@@ -147,7 +159,9 @@ final class AllocationA6ExportService
                 $lines[] = 'NO ELIGIBLE CANDIDATE';
             } else {
                 foreach ($regs->chunk($perLine) as $chunk) {
-                    $lines[] = $chunk->implode(' ');
+                    $lines[] = $this->coded
+                        ? $chunk->map(static fn (): string => ResultVisibilityModule::MASK)->implode(' ')
+                        : $chunk->implode(' ');
                 }
             }
             $lines[] = 'TOTAL = '.$regs->count();
@@ -310,7 +324,11 @@ final class AllocationA6ExportService
                 $registrationId = (int) $source->registration_id;
                 $values = [$sl++];
                 foreach ($selectedFields as $field) {
-                    $values[] = $this->excelFieldValue($field, $source, $registrationId, $data);
+                    $value = $this->excelFieldValue($field, $source, $registrationId, $data);
+                    $values[] = $this->coded && filled($value) && in_array($field, [
+                        'registration.reg', 'registration.name', 'registration.father_name', 'registration.mother_name',
+                        'allocation.cadre', 'allocation.cadre_abbr',
+                    ], true) ? ResultVisibilityModule::MASK : $value;
                 }
                 yield $values;
             }
@@ -549,7 +567,8 @@ final class AllocationA6ExportService
 
     private function registrationLines(array $regs, int $perLine, string $separator): string
     {
-        $chunks = array_chunk(array_values(array_map('strval', $regs)), $perLine);
+        $registrations = $this->coded ? array_fill(0, count($regs), ResultVisibilityModule::MASK) : array_map('strval', $regs);
+        $chunks = array_chunk(array_values($registrations), $perLine);
         return implode("\n", array_map(fn ($chunk) => implode($separator, $chunk), $chunks));
     }
 

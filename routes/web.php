@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\DecodeCredentialController;
+use App\Http\Controllers\ResultVisibilityController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserAppearanceController;
 use App\Http\Middleware\EnsureExaminationProcessingOpen;
@@ -16,6 +18,12 @@ Route::middleware('auth')->group(function () {
 
     Route::resource('users', UserController::class)
         ->except('destroy');
+
+    Route::resource('decode-credentials', DecodeCredentialController::class)->except('show');
+    Route::get('/examinations/{examination}/result-visibility/{module}', [ResultVisibilityController::class, 'show'])
+        ->name('result-visibility.show');
+    Route::put('/examinations/{examination}/result-visibility/{module}', [ResultVisibilityController::class, 'update'])
+        ->middleware('throttle:8,1')->name('result-visibility.update');
 
     Route::get('/settings/appearance', [UserAppearanceController::class, 'edit'])->name('settings.appearance.edit');
     Route::put('/settings/appearance', [UserAppearanceController::class, 'update'])->name('settings.appearance.update');

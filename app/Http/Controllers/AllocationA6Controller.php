@@ -18,6 +18,7 @@ use App\Services\Allocation\AllocationA6ReportService;
 use App\Services\Allocation\AllocationA6SummaryService;
 use App\Services\Allocation\AllocationResultDispositionService;
 use App\Services\Reporting\ReportExportFileStore;
+use App\Services\ResultVisibility\ResultMask;
 use App\Support\Examinations\ExaminationContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -145,6 +146,14 @@ final class AllocationA6Controller extends Controller
         $data = $reports->candidateDetail($reg, $a5);
 
         return view('allocation.a6.candidate-show', compact('a5', 'data'));
+    }
+
+    public function candidateRecord(int $registrationId, AllocationA6ReadinessService $readiness, AllocationA6ReportService $reports): View
+    {
+        $readiness->requireReady();
+        $registration = Registration::query()->findOrFail($registrationId);
+
+        return $this->candidate((string) $registration->reg, $readiness, $reports);
     }
 
     public function cadres(AllocationA6ReadinessService $readiness, AllocationA6ReportService $reports): View
@@ -479,6 +488,7 @@ final class AllocationA6Controller extends Controller
             409,
             'This A8 export is OUTDATED because A7 publication status changed. Regenerate the report before download.'
         );
+        abort_unless(app(ResultMask::class)->allocationExportMatches($exportRun), 409, 'Result visibility changed. Generate a new export.');
         abort_unless($exportRun->file_path && File::isFile($exportRun->file_path), 404, 'Generated export file is missing.');
 
         return response()->download(
@@ -545,6 +555,10 @@ final class AllocationA6Controller extends Controller
 
     private function isDispositionSnapshotCurrent(ReportingExportRun $run): bool
     {
+        if (! app(ResultMask::class)->allocationExportMatches($run)) {
+            return false;
+        }
+
         $snapshot = (array) $run->source_snapshot;
         $hash = (string) ($snapshot['disposition_hash'] ?? '');
         $a5Id = (int) ($snapshot['allocation_a5_run_id'] ?? 0);

@@ -6,6 +6,7 @@
     <div class="col-auto ms-auto d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('written.index') }}">Back to Written</a><a class="btn btn-outline-primary" href="{{ route('written.final-result.category.txt') }}">Download TXT</a><a class="btn btn-outline-success" href="{{ route('written.exports.xlsx', ['scope'=>'qualified','order'=>'reg','direction'=>'asc']) }}">Download XLSX</a><a class="btn btn-outline-success" href="{{ route('written.final-result.template') }}">Fill Result Template</a><button class="btn btn-primary" onclick="window.print()">Print</button></div>
 </div></div></div>
 <div class="page-body"><div class="container-xl">
+@include('decode.switch', ['module' => \App\Enums\ResultVisibilityModule::WrittenFinal])
 @foreach($groups as $category => $registrations)
 <div class="card mb-3"><div class="card-header"><h3 class="card-title">{{ $category }}</h3></div><div class="card-body">
     <div class="row g-3">@foreach($registrations->chunk(10) as $chunk)<div class="col-12 font-monospace">{{ $chunk->implode('    ') }}</div>@endforeach</div>

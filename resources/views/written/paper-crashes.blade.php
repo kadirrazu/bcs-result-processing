@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('title','Written Paper Crash Report')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::WrittenFinal);
+@endphp
+
 <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center">
     <div class="col"><h2 class="page-title">Written Paper Crash Report</h2><div class="text-secondary">Actual marks are preserved. A crashed paper contributes zero to the counted total.</div></div>
     <div class="col-auto d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('written.index') }}">Back to Written</a><a class="btn btn-outline-success" href="{{ route('written.paper-crashes.xlsx', request()->query()) }}">Export XLSX</a><a class="btn btn-outline-secondary" href="{{ route('written.paper-crashes.csv', request()->query()) }}">Export CSV</a></div>
@@ -21,7 +25,7 @@
                 $actual = $combined ? (float) $row->actual_mark + (float) ($row->mark009_actual ?? 0) : (float) $row->actual_mark;
                 $counted = $combined ? (float) $row->counted_mark + (float) ($row->mark009_counted ?? 0) : (float) $row->counted_mark;
             @endphp
-            <tr class="table-warning"><td>{{ $row->reg }}</td><td>{{ $row->user_id }}</td><td>{{ [1=>'1 - GG',2=>'2 - TT',3=>'3 - GT'][(int)$row->cadre_category] ?? $row->cadre_category }}</td><td>{{ $row->written_qualified_track ?: '—' }}</td><td>{{ $combined ? '008 + 009 combined' : $row->subject_code }}</td><td class="text-end">{{ number_format($actual,2) }}</td><td class="text-end">{{ number_format((float)$row->crash_threshold,2) }}</td><td class="text-end">{{ number_format($counted,2) }}</td></tr>
+            <tr class="table-warning"><td>{{ $coded ? '****' : ($row->reg) }}</td><td>{{ $row->user_id }}</td><td>{{ [1=>'1 - GG',2=>'2 - TT',3=>'3 - GT'][(int)$row->cadre_category] ?? $row->cadre_category }}</td><td>{{ $row->written_qualified_track ?: '—' }}</td><td>{{ $combined ? '008 + 009 combined' : $row->subject_code }}</td><td class="text-end">{{ number_format($actual,2) }}</td><td class="text-end">{{ number_format((float)$row->crash_threshold,2) }}</td><td class="text-end">{{ number_format($counted,2) }}</td></tr>
         @empty
             <tr><td colspan="8" class="text-center text-secondary py-4">No paper crash records match the selected filters.</td></tr>
         @endforelse

@@ -2,6 +2,10 @@
 @section('title', 'Written Candidate')
 @section('content')
 @php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::WrittenFinal);
+@endphp
+
+@php
     $category = (int) ($registration?->cadre_category ?? $result->cadre_category ?? 0);
     $qualified = $result->written_qualified_track instanceof \BackedEnum ? $result->written_qualified_track->value : (string) ($result->written_qualified_track ?? '');
     $status = $result->status instanceof \BackedEnum ? $result->status->value : (string) $result->status;
@@ -23,9 +27,9 @@
 @if($state->is_stale)<div class="alert alert-warning"><strong>Written processing is stale.</strong> {{ $state->stale_reason }} Derived totals/PASS-FAIL must be regenerated before downstream use.</div>@endif
 <div class="row row-cards mb-3">
     <div class="col-lg-5"><div class="card h-100"><div class="card-header"><h3 class="card-title">Candidate</h3></div><div class="card-body"><dl class="row mb-0">
-        <dt class="col-5">REG</dt><dd class="col-7">{{ $result->reg }}</dd>
+        <dt class="col-5">REG</dt><dd class="col-7">{{ $coded ? '****' : ($result->reg) }}</dd>
         <dt class="col-5">USER</dt><dd class="col-7">{{ $result->user_id }}</dd>
-        <dt class="col-5">Name</dt><dd class="col-7">{{ $registration?->name ?? '—' }}</dd>
+        <dt class="col-5">Name</dt><dd class="col-7">{{ $coded ? '****' : ($registration?->name ?? '—' ) }}</dd>
         <dt class="col-5">Original Category</dt><dd class="col-7"><strong>{{ $display['cadre_category'] }}</strong></dd>
         <dt class="col-5">Written Qualified Track</dt><dd class="col-7"><strong>{{ $qualified ?: '—' }}</strong></dd>
         <dt class="col-5">Effective Downstream</dt><dd class="col-7"><strong>{{ $effectiveCategory }}</strong></dd>

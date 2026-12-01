@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Allocation\AllocationA6ReadinessService;
 use App\Services\Allocation\AllocationResultDispositionService;
 use App\Services\Reporting\AllocationVerificationReportService;
+use App\Services\ResultVisibility\ResultMask;
 use App\Support\Examinations\ExaminationContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -364,6 +365,7 @@ final class CadreSectionReportingController extends Controller
             'This report PDF is OUTDATED because A7 publication status changed. Regenerate it before download.'
         );
 
+        abort_unless(app(ResultMask::class)->allocationExportMatches($exportRun), 409, 'Result visibility changed. Generate a new export.');
         abort_unless($exportRun->file_path && File::isFile($exportRun->file_path), 404, 'Generated PDF file is missing.');
 
         return response()->download(
@@ -442,6 +444,10 @@ final class CadreSectionReportingController extends Controller
 
     private function isSnapshotCurrent(ReportingExportRun $run): bool
     {
+        if (! app(ResultMask::class)->allocationExportMatches($run)) {
+            return false;
+        }
+
         $snapshot = (array) $run->source_snapshot;
         $a5 = AllocationA5Run::query()->find((int) ($snapshot['allocation_a5_run_id'] ?? 0));
 

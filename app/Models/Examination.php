@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ExaminationStatus;
 use App\Enums\ExaminationType;
+use App\Enums\ResultVisibilityModule;
 use Database\Factories\ExaminationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -41,9 +42,16 @@ class Examination extends Model
             'age_calculation_date' => 'date',
             'is_enabled' => 'boolean',
             'is_completed' => 'boolean',
+            'written_final_decoded' => 'boolean',
+            'cadre_disposition_decoded' => 'boolean',
             'database_checked_at' => 'datetime',
             'database_migration_batch' => 'integer',
         ];
+    }
+
+    public function isDecoded(ResultVisibilityModule $module): bool
+    {
+        return (bool) $this->getAttribute($module->column());
     }
 
     public function isSelectable(): bool

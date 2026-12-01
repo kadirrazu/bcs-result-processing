@@ -83,6 +83,7 @@ document.addEventListener('DOMContentLoaded',()=>{const panel=document.getElemen
                 @endif
             </td>
             <td>
+                @include('decode.switch', ['module' => \App\Enums\ResultVisibilityModule::WrittenFinal])
                 @if($state->result_finalized_at && !$state->is_stale)
                     <div class="d-flex gap-2 flex-wrap">
                         <a class="btn btn-sm btn-outline-primary" href="{{ route('written.final-result.combined') }}">Combined Result</a>

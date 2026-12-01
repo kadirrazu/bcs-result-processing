@@ -32,7 +32,7 @@
 @if($outdated)
     <div class="alert alert-warning">
         <strong>OUTDATED:</strong>
-        A6/A7 publication authority changed after this PDF was generated. Regenerate the report.
+        Publication authority or result visibility changed after this PDF was generated. Regenerate the report.
     </div>
 @endif
 

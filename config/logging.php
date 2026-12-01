@@ -134,6 +134,14 @@ return [
             'days' => 365,
         ],
 
+        'result_visibility' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/result-visibility/result-visibility.log'),
+            'level' => 'info',
+            'days' => 365,
+            'permission' => 0600,
+        ],
+
         'written' => [
             'driver' => 'daily',
             'path' => storage_path('logs/written/written.log'),

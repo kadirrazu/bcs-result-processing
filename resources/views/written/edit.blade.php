@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Edit Written Result')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::WrittenFinal);
+@endphp
+
 <div class="page-header d-print-none">
     <div class="container-xl">
         <div class="row g-2 align-items-center">
@@ -47,9 +51,9 @@
                     <div class="card-header"><h3 class="card-title">Candidate &amp; Source Context</h3></div>
                     <div class="card-body">
                         <dl class="row mb-0">
-                            <dt class="col-md-3">REG</dt><dd class="col-md-9">{{ $result->reg }}</dd>
+                            <dt class="col-md-3">REG</dt><dd class="col-md-9">{{ $coded ? '****' : ($result->reg) }}</dd>
                             <dt class="col-md-3">USER</dt><dd class="col-md-9">{{ $result->user_id }}</dd>
-                            <dt class="col-md-3">Name</dt><dd class="col-md-9">{{ $registration?->name ?? '—' }}</dd>
+                            <dt class="col-md-3">Name</dt><dd class="col-md-9">{{ $coded ? '****' : ($registration?->name ?? '—' ) }}</dd>
                             <dt class="col-md-3">Original Category</dt><dd class="col-md-9"><span class="badge bg-blue-lt">{{ $display['cadre_category'] }}</span></dd>
                             <dt class="col-md-3">Registration PRS</dt><dd class="col-md-9"><strong>{{ $display['registration_prs'] }}</strong></dd>
                             <dt class="col-md-3">Written Imported PRS</dt><dd class="col-md-9"><strong>{{ $display['written_prs'] }}</strong> @if($display['prs_mismatch'])<span class="badge bg-yellow-lt ms-1">Mismatch</span>@endif</dd>

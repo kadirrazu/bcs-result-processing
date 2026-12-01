@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('title','Written High-mark Review')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::WrittenFinal);
+@endphp
+
 <div class="page-header d-print-none">
     <div class="container-xl"><div class="row g-2 align-items-center">
         <div class="col">
@@ -49,7 +53,7 @@
                 $percent = $full > 0 ? ($actual / $full) * 100 : 0;
             @endphp
             <tr class="table-warning">
-                <td>{{ $row->reg }}</td><td>{{ $row->user_id }}</td><td>{{ [1=>'1 - GG',2=>'2 - TT',3=>'3 - GT'][(int)$row->cadre_category] ?? $row->cadre_category }}</td><td>{{ $row->written_qualified_track ?: '—' }}</td><td>{{ $combined ? '008 + 009 combined' : $row->subject_code }}</td><td class="text-end">{{ number_format($actual,2) }}</td><td class="text-end">{{ number_format($full,2) }}</td><td class="text-end fw-semibold">{{ number_format($percent,2) }}%</td>
+                <td>{{ $coded ? '****' : ($row->reg) }}</td><td>{{ $row->user_id }}</td><td>{{ [1=>'1 - GG',2=>'2 - TT',3=>'3 - GT'][(int)$row->cadre_category] ?? $row->cadre_category }}</td><td>{{ $row->written_qualified_track ?: '—' }}</td><td>{{ $combined ? '008 + 009 combined' : $row->subject_code }}</td><td class="text-end">{{ number_format($actual,2) }}</td><td class="text-end">{{ number_format($full,2) }}</td><td class="text-end fw-semibold">{{ number_format($percent,2) }}%</td>
             </tr>
         @empty
             <tr><td colspan="8" class="text-center text-secondary py-4">No high-mark review rows match the selected filters.</td></tr>

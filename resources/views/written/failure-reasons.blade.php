@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('title','Written Failure Reasons')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::WrittenFinal);
+@endphp
+
 <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center">
     <div class="col"><h2 class="page-title">Written Track Failure Review</h2><div class="text-secondary">Shows candidates who failed at least one applicable Written track, with the recorded reason in plain language.</div></div>
     <div class="col-auto"><a class="btn btn-outline-secondary" href="{{ route('written.index') }}">Back to Written</a></div>
@@ -18,7 +22,7 @@
     $technicalReasons = \App\Support\WrittenResultPresenter::reasons($row->technical_fail_reasons);
 @endphp
 <tr>
-    <td class="fw-medium">{{ $row->reg }}</td><td>{{ $row->user_id }}</td><td>{{ $row->cadre_category === 1 ? '1 - GG' : ($row->cadre_category === 2 ? '2 - TT' : '3 - GT') }}</td>
+    <td class="fw-medium">{{ $coded ? '****' : ($row->reg) }}</td><td>{{ $row->user_id }}</td><td>{{ $row->cadre_category === 1 ? '1 - GG' : ($row->cadre_category === 2 ? '2 - TT' : '3 - GT') }}</td>
     <td>{{ $row->written_qualified_track?->value ?? '—' }}</td>
     <td>{{ ucfirst($row->general_result_status?->value ?? '—') }}</td><td>{{ ucfirst($row->technical_result_status?->value ?? '—') }}</td>
     <td class="text-wrap" style="min-width:360px">

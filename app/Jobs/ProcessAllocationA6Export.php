@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Enums\ResultVisibilityModule;
+
 use App\Models\AllocationA5Run;
 use App\Models\Examination;
 use App\Models\ReportingExportRun;
@@ -54,6 +56,8 @@ final class ProcessAllocationA6Export implements ShouldQueue
         ReportExportFileStore $files,
     ): void {
         $exam = Examination::query()->findOrFail($this->examinationId);
+        $coded = ! $exam->isDecoded(ResultVisibilityModule::CadreDisposition);
+        $exports = $exports->forCodedResult($coded);
         $connections->configure($exam);
 
         try {
@@ -84,7 +88,7 @@ final class ProcessAllocationA6Export implements ShouldQueue
                 'XLSX' => $this->generateXlsx($run, $a5, $exports, (string) $exam->name, $parameters, $progress),
                 'PDF' => $this->generatePdf($run, $a5, $exports, $summaryPdf, (string) $exam->name),
                 'DOCX' => $this->generateDocx($run, $a5, $exports, $documents, (string) $exam->name, $parameters, $progress),
-                'DBF' => $this->generateDbf($run, $a5, $exports, $dbfExports, (string) $exam->name, $progress),
+                'DBF' => $this->generateDbf($run, $a5, $exports, $dbfExports, (string) $exam->name, $progress, $coded),
                 default => throw new RuntimeException('Unsupported A6 export type.'),
             };
 
@@ -112,6 +116,10 @@ final class ProcessAllocationA6Export implements ShouldQueue
                 'file_path' => $path,
                 'file_name' => $name,
                 'file_mime' => $mime,
+                'source_snapshot' => json_encode(
+                    array_replace((array) $run->source_snapshot, ['result_coded' => $coded]),
+                    JSON_THROW_ON_ERROR
+                ),
                 'file_hash' => $hash,
                 'completed_at' => now(),
                 'failure_message' => null,
@@ -235,6 +243,7 @@ final class ProcessAllocationA6Export implements ShouldQueue
         AllocationA6DbfExportService $dbfExports,
         string $examName,
         callable $progress,
+        bool $coded,
     ): array {
         $scope = (string) $run->scope;
         if (! in_array($scope, ['tabulated', 'allocated'], true)) {
@@ -242,7 +251,7 @@ final class ProcessAllocationA6Export implements ShouldQueue
         }
 
         $path = $exports->queuedOutputPath($run->id, 'dbf');
-        [$path, $name] = $dbfExports->export($a5, $scope, $path, $examName, $progress);
+        [$path, $name] = $dbfExports->export($a5, $scope, $path, $examName, $progress, $coded);
 
         return [$path, $name, 'application/x-dbf'];
     }

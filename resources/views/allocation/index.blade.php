@@ -687,6 +687,7 @@
         <div class="ms-auto"><span class="badge bg-{{ ($a6Gate['ready'] ?? false) ? 'success' : 'secondary' }}-lt">{{ ($a6Gate['ready'] ?? false) ? 'ACTIVE / READY' : 'INACTIVE / BLOCKED' }}</span></div>
     </div>
     <div class="card-body">
+        @include('decode.switch', ['module' => \App\Enums\ResultVisibilityModule::CadreDisposition])
         @if($a55Snapshot)
             <div class="row align-items-center g-3">
                 <div class="col-lg">

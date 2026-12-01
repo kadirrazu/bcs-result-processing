@@ -1,5 +1,6 @@
 @php
     $booklet = (bool) ($booklet ?? false);
+    $coded = (bool) ($coded ?? false);
     $showHigherChoice = !$booklet;
     $columnCount = $booklet ? 10 : 10;
 @endphp
@@ -42,8 +43,8 @@
                 class="allocation-report-row"
                 data-merit="{{ $row['merit_position'] ?? '' }}"
                 data-cadre="{{ strtoupper((string)($row['allocation_abbr'] ?? '')) }}"
-                data-reg="{{ $booklet ? strtoupper((string)($row['candidate_reg'] ?? '')) : '' }}"
-                data-name="{{ $booklet ? strtoupper((string)($row['candidate_name'] ?? '')) : '' }}"
+                data-reg="{{ $booklet && !$coded ? strtoupper((string)($row['candidate_reg'] ?? '')) : '' }}"
+                data-name="{{ $booklet && !$coded ? strtoupper((string)($row['candidate_name'] ?? '')) : '' }}"
                 data-quotas="{{ implode(',', $row['quota_labels']) }}"
                 data-outcome="{{ $row['allocation_outcome'] }}"
             @endif
@@ -51,9 +52,9 @@
             <td class="avr-center avr-sl-col">{{ $loop->iteration }}</td>
             @if($booklet)
                 <td class="avr-candidate-cell">
-                    <div><span class="avr-candidate-label">Reg:</span> <strong>{{ $row['candidate_reg'] ?: '—' }}</strong></div>
-                    <div><span class="avr-candidate-label">Name:</span> {{ $row['candidate_name'] ?: '—' }}</div>
-                    <div><span class="avr-candidate-label">Father:</span> {{ $row['candidate_father'] ?: '—' }}</div>
+                    <div><span class="avr-candidate-label">Reg:</span> <strong>{{ $coded ? '****' : ($row['candidate_reg'] ?: '—') }}</strong></div>
+                    <div><span class="avr-candidate-label">Name:</span> {{ $coded ? '****' : ($row['candidate_name'] ?: '—') }}</div>
+                    <div><span class="avr-candidate-label">Father:</span> {{ $coded ? '****' : ($row['candidate_father'] ?: '—') }}</div>
                     <div><span class="avr-candidate-label">DOB:</span> {{ $row['candidate_dob'] ?: '—' }}</div>
                 </td>
             @endif

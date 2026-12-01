@@ -1,5 +1,9 @@
 @extends('layouts.app')
 @section('content')
+@php
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::CadreDisposition);
+@endphp
+
 <style>
 .a3-cadre-results th,.a3-cadre-results td{text-align:center;vertical-align:middle}
 .a3-cadre-results td.a3-reg-cell{text-align:left!important}
@@ -32,7 +36,7 @@
         @forelse($results as $row)
             <tr>
                 <td>{{ $results->firstItem()+$loop->index }}</td>
-                <td class="a3-reg-cell"><strong>{{ $row->reg }}</strong></td>
+                <td class="a3-reg-cell"><strong>{{ $coded ? '****' : ($row->reg) }}</strong></td>
                 <td>#{{ str_pad((string)$row->choice_position,2,'0',STR_PAD_LEFT) }}</td>
                 <td>{{ number_format($row->merit_position) }}</td>
                 <td><code>{{ $row->merit_source }}</code></td>

@@ -39,8 +39,14 @@
         @endcan
 
         @can('viewAny', \App\Models\User::class)
-            <li class="nav-item {{ request()->routeIs('users.*') ? 'active' : '' }}">
-                <a class="nav-link" href="{{ route('users.index') }}"><span class="nav-link-title">Users</span></a>
+            <li class="nav-item dropdown {{ request()->routeIs('users.*', 'decode-credentials.*') ? 'active' : '' }}">
+                <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">
+                    <span class="nav-link-title">Users</span>
+                </a>
+                <div class="dropdown-menu">
+                    <a class="dropdown-item {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}">System Users</a>
+                    <a class="dropdown-item {{ request()->routeIs('decode-credentials.*') ? 'active' : '' }}" href="{{ route('decode-credentials.index') }}">Decode Credentials</a>
+                </div>
             </li>
         @endcan
     </ul>

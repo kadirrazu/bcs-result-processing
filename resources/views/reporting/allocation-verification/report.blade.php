@@ -3,6 +3,14 @@
 
 @php
     $booklet = (bool) ($booklet ?? false);
+    $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::CadreDisposition);
+    $candidateSearch = trim(request()->string('candidate_search')->toString());
+    if ($booklet && $coded && $candidateSearch !== '') {
+        $rows = $rows->filter(fn (array $row) => str_contains(
+            mb_strtoupper(($row['candidate_reg'] ?? '').' '.($row['candidate_name'] ?? '')),
+            mb_strtoupper($candidateSearch)
+        ));
+    }
     $routeBase = $booklet ? 'examination-reports.cadre.booklet' : 'examination-reports.cadre.verification';
     $allocatedCadres = $rows->pluck('allocation_abbr')->filter()->unique()->sort()->values();
 @endphp
@@ -37,6 +45,8 @@
 <div class="alert alert-info py-2 no-print">
     <strong>Confidentiality:</strong> Identity-free pre-publication verification report. Registration number, name, date of birth and other candidate identity fields are intentionally excluded.
 </div>
+@elseif($coded)
+<div class="alert alert-warning py-2 no-print">Candidate identity fields are masked while Allocation results are coded.</div>
 @else
 <div class="alert alert-success py-2 no-print">
     <strong>Booklet Printing:</strong> This publication-stage report intentionally includes approved candidate identity information.
@@ -67,7 +77,15 @@
                 @if($booklet)
                     <div class="col-md-3">
                         <label class="form-label mb-1">Reg / Name</label>
-                        <input id="candidate-filter" type="search" class="form-control form-control-sm" placeholder="Registration or candidate name">
+                        @if($coded)
+                            <form method="GET" class="input-group input-group-sm">
+                                <input type="search" class="form-control" name="candidate_search" placeholder="Registration or candidate name">
+                                <button class="btn btn-outline-primary">Search</button>
+                                @if($candidateSearch !== '')<a class="btn btn-outline-secondary" href="{{ url()->current() }}">Reset</a>@endif
+                            </form>
+                        @else
+                            <input id="candidate-filter" type="search" class="form-control form-control-sm" placeholder="Registration or candidate name">
+                        @endif
                     </div>
                 @endif
                 <div class="{{ $booklet ? 'col-md-2' : 'col-md-4' }}">
@@ -113,6 +131,7 @@
             'rows' => $rows,
             'reportType' => $reportType,
             'interactive' => true,
+            'coded' => $coded,
             'booklet' => $booklet,
         ])
     </div>
