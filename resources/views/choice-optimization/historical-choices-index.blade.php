@@ -45,6 +45,11 @@
                 <span class="text-secondary small me-1">Run components:</span>
                 <span class="badge {{ data_get($state->source_snapshot, 'optimization_components.previous_bcs', false) ? 'bg-blue-lt' : 'bg-secondary-lt' }}">Previous BCS {{ data_get($state->source_snapshot, 'optimization_components.previous_bcs', false) ? 'SELECTED' : 'NOT SELECTED' }}</span>
                 <span class="badge {{ data_get($state->source_snapshot, 'optimization_components.google_form', false) ? 'bg-purple-lt' : 'bg-secondary-lt' }}">Google Form {{ data_get($state->source_snapshot, 'optimization_components.google_form', false) ? 'SELECTED' : 'NOT SELECTED' }}</span>
+                @if(data_get($state->source_snapshot, 'optimization_components.secondary_choice') === false)
+                    <span class="badge bg-secondary-lt">Secondary Choice EXCLUDED</span>
+                @elseif(data_get($state->source_snapshot, 'input_choice_source') === 'choice_optimization_effective_choice')
+                    <span class="badge bg-blue-lt">Secondary Choice EFFECTIVE</span>
+                @endif
                 <span class="badge bg-green-lt">Written-track Filter MANDATORY / LAST</span>
             </div>
         </div>

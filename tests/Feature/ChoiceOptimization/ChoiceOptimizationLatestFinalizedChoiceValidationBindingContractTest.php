@@ -29,7 +29,7 @@ final class ChoiceOptimizationLatestFinalizedChoiceValidationBindingContractTest
         $landing = file_get_contents(resource_path('views/choice-optimization/index.blade.php'));
         $results = file_get_contents(resource_path('views/choice-optimization/historical-choices-index.blade.php'));
 
-        $this->assertStringContainsString('assertReadyForOptimization()', $controller);
+        $this->assertStringContainsString('assertReadyForOptimization($includeSecondaryChoice)', $controller);
         $this->assertStringContainsString('inputBinding', $controller);
         $this->assertStringContainsString('Current Finalized Choice Validation', $landing);
         $this->assertStringContainsString('Last Optimization Used', $landing);

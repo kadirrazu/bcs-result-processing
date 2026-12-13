@@ -113,7 +113,7 @@
     <div class="container-xl">
         <div class="row align-items-center g-2">
             <div class="col">
-                <h2 class="page-title">OMR Choice Review</h2>
+                <h2 class="page-title">Secondary Choice Review</h2>
                 <div class="text-secondary mt-1">Batch #{{ $batch->id }} · {{ $batch->original_name }}</div>
             </div>
             <div class="col-auto ms-auto d-flex gap-2">
@@ -169,7 +169,7 @@
                         @elseif($batch->status === 'validated')
                             Validation is complete. Review details if required, then approve/consolidate.
                         @elseif($batch->status === 'approved')
-                            This approved raw OMR batch can be re-validated against a newer finalized Choice Validation without re-uploading the file.
+                            This approved raw Secondary Choice batch can be re-validated against a newer finalized Choice Validation without re-uploading the file.
                         @else
                             Current batch status: {{ strtoupper(str_replace('_',' ', $batch->status)) }}.
                         @endif
@@ -179,12 +179,12 @@
                     @if($batch->status === 'staged')
                         <form method="POST" action="{{ route('choice-optimization.omr.validate',$batch) }}" class="mb-0">
                             @csrf
-                            <button class="btn btn-primary" type="submit">Validate OMR Choices</button>
+                            <button class="btn btn-primary" type="submit">Validate Secondary Choices</button>
                         </form>
                     @elseif(in_array((string)$batch->status, ['approved','needs_review','validation_failed'], true))
                         <form method="POST" action="{{ route('choice-optimization.omr.revalidate',$batch) }}" class="mb-0">
                             @csrf
-                            <button class="btn btn-outline-primary" type="submit">{{ $batch->status === 'approved' ? 'Re-validate Against Current Choice Validation' : 'Re-validate OMR Choices' }}</button>
+                            <button class="btn btn-outline-primary" type="submit">{{ $batch->status === 'approved' ? 'Re-validate Against Current Choice Validation' : 'Re-validate Secondary Choices' }}</button>
                         </form>
                     @elseif(in_array((string)$batch->status, ['validation_queued','validating'], true))
                         <button class="btn btn-outline-secondary" disabled>Validation in progress…</button>
@@ -204,10 +204,10 @@
     @if(in_array((string)$batch->status, ['needs_review','validation_failed'], true))
         <div id="co-review-complete" class="alert alert-success" @if($remainingOperatorReviews > 0) style="display:none" @endif>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div><strong>Operator review complete.</strong> Queue OMR Re-validation before approval.</div>
+                <div><strong>Operator review complete.</strong> Queue Secondary Choice Re-validation before approval.</div>
                 <form method="POST" action="{{ route('choice-optimization.omr.revalidate',$batch) }}" class="mb-0">
                     @csrf
-                    <button class="btn btn-success" type="submit">Queue OMR Re-validation</button>
+                    <button class="btn btn-success" type="submit">Queue Secondary Choice Re-validation</button>
                 </form>
             </div>
         </div>
@@ -271,7 +271,7 @@
                         </div>
                         <span class="text-secondary">Category: <span class="co-code-badge co-code-category">{{ $candidateContext['category_code'] ?? '—' }}</span></span>
                         <span class="text-secondary">Written Track: <span class="co-code-badge co-code-track">{{ $row->written_qualified_track ?: '—' }}</span></span>
-                        <span class="badge {{ $row->change_choice === 'YES' ? 'bg-green-lt' : 'bg-red-lt' }}">OMR {{ $row->change_choice ?: '—' }}</span>
+                        <span class="badge {{ $row->change_choice === 'YES' ? 'bg-green-lt' : 'bg-red-lt' }}">Secondary {{ $row->change_choice ?: '—' }}</span>
                         <span class="badge {{ $badge }}">{{ strtoupper(str_replace('_',' ',$row->validation_status)) }}</span>
                         <a href="{{ route('choice-optimization.omr.row.show',[$batch,$row]) }}" class="btn btn-sm btn-outline-primary ms-auto">Details</a>
                     </div>
@@ -283,7 +283,7 @@
                             @foreach([
                                 ['registration','Registration Choice','Original source',$registrationChoices],
                                 ['validated','Finalized Validated Choice','Choice Validation output',$validatedChoices],
-                                ['omr','OMR Options','Viva OMR source',$rawChoices],
+                                ['omr','Secondary Choice Options','Uploaded secondary source',$rawChoices],
                             ] as [$sourceKey,$title,$note,$choices])
                                 <div class="co-choice-line">
                                     <div>
@@ -318,7 +318,7 @@
 
                     @if($row->effective_change_choice === 'YES' && $row->choice_validation_status === 'valid' && $cleanOmrChoices !== [])
                         <div class="alert alert-success py-2 mb-3">
-                            <strong>Validated OMR Choice:</strong>
+                            <strong>Validated Secondary Choice:</strong>
                             <code class="ms-1">{{ implode(' ', $cleanOmrChoices) }}</code>
                             <a href="{{ route('choice-optimization.omr.row.show',[$batch,$row]) }}" class="ms-2">View validation trace</a>
                         </div>
@@ -341,14 +341,14 @@
                                     <div class="col-lg-6">
                                         <label class="co-decision-option co-decision-yes d-block">
                                             <input class="form-check-input" type="radio" name="resolution" value="consider_no_as_yes_keep_options" required>
-                                            <div class="fw-semibold">Consider NO as YES and keep the OMR options</div>
-                                            <div class="text-secondary small">OMR options will be re-validated before becoming effective.</div>
+                                            <div class="fw-semibold">Consider NO as YES and keep the secondary choices</div>
+                                            <div class="text-secondary small">secondary choices will be re-validated before becoming effective.</div>
                                         </label>
                                     </div>
                                     <div class="col-lg-6">
                                         <label class="co-decision-option co-decision-no d-block">
                                             <input class="form-check-input" type="radio" name="resolution" value="keep_no_discard_options" required>
-                                            <div class="fw-semibold">Consider NO as NO and discard the OMR options</div>
+                                            <div class="fw-semibold">Consider NO as NO and discard the secondary choices</div>
                                             <div class="text-secondary small">Finalized Validated Choice remains effective.</div>
                                         </label>
                                     </div>
@@ -397,7 +397,7 @@
                 </div>
             </div>
         @empty
-            <div class="card"><div class="card-body text-center text-secondary py-5">No OMR rows found.</div></div>
+            <div class="card"><div class="card-body text-center text-secondary py-5">No Secondary Choice rows found.</div></div>
         @endforelse
     </div>
 

@@ -136,6 +136,7 @@ final class ChoiceOptimizationController extends Controller
             'state' => $state,
             'choiceValidationAuthority' => $choiceValidationAuthority,
             'optimizationInputBinding' => $optimizationInputBinding,
+            'primaryOnlyInputBinding' => $historicalInput->bindingSummary(false),
             'latestOmrBatch' => $latestOmrBatch,
             'omrBatches' => $setting->optimization_enabled
                 ? ChoiceOptimizationOmrBatch::query()->latest('id')->limit(10)->get()
@@ -214,7 +215,7 @@ final class ChoiceOptimizationController extends Controller
         $batch = $service->enqueue($validated['file'], (int) $request->user()->id, (int) $examId);
 
         return redirect()->route('choice-optimization.omr.show', $batch)
-            ->with('success', 'Viva OMR choice file queued for raw staging. Progress is reported through JSON polling.');
+            ->with('success', 'Secondary Choice file queued for raw staging. Progress is reported through JSON polling.');
     }
 
     public function showOmr(
@@ -505,7 +506,7 @@ final class ChoiceOptimizationController extends Controller
         ProcessChoiceOptimizationOmrApproval::dispatch((int) $examId, (int) $batch->id, (int) $request->user()->id);
 
         return redirect()->route('choice-optimization.omr.show', $batch)
-            ->with('success', 'OMR approval and effective-choice consolidation queued.');
+            ->with('success', 'Secondary Choice approval and effective-choice consolidation queued.');
     }
 
 
@@ -934,6 +935,15 @@ final class ChoiceOptimizationController extends Controller
     ): RedirectResponse {
         $this->assertOptimizationEnabled($settings);
 
+        $validatedRun = $request->validate([
+            'include_previous_bcs' => ['nullable', 'boolean'],
+            'include_secondary_choice' => ['sometimes', 'required', 'boolean'],
+            'include_google_form' => ['nullable', 'boolean'],
+        ]);
+        $includeSecondaryChoice = (bool) ($validatedRun['include_secondary_choice'] ?? true);
+        $includePreviousBcs = (bool) ($validatedRun['include_previous_bcs'] ?? false);
+        $includeGoogleForm = (bool) ($validatedRun['include_google_form'] ?? false);
+
         // Server-side dependency gate: Optimization may never queue on stale/outdated
         // Choice Validation, even if a stale UI page or crafted POST bypasses buttons.
         $finalizedChoices->storedFinalizedSummary();
@@ -941,20 +951,13 @@ final class ChoiceOptimizationController extends Controller
         // A previous OMR Effective Choice is also an upstream result-affecting source.
         // It may participate only when bound to this exact finalized Choice Validation
         // version; stale OMR overrides must be revalidated/re-approved first.
-        $inputBinding = $historicalInput->bindingSummary();
+        $inputBinding = $historicalInput->bindingSummary($includeSecondaryChoice);
         abort_if(
             ! (bool) ($inputBinding['can_process'] ?? false),
             409,
             (string) ($inputBinding['message'] ?? 'Choice Optimization input is not bound to current Choice Validation.')
         );
-        $historicalInput->assertReadyForOptimization();
-
-        $validatedRun = $request->validate([
-            'include_previous_bcs' => ['nullable', 'boolean'],
-            'include_google_form' => ['nullable', 'boolean'],
-        ]);
-        $includePreviousBcs = (bool) ($validatedRun['include_previous_bcs'] ?? false);
-        $includeGoogleForm = (bool) ($validatedRun['include_google_form'] ?? false);
+        $historicalInput->assertReadyForOptimization($includeSecondaryChoice);
 
         $googleFormSetting = $settings->setting();
         if ($includeGoogleForm) {
@@ -1017,9 +1020,9 @@ final class ChoiceOptimizationController extends Controller
 
         $state = $settings->state();
         abort_if(
-            in_array((string) $state->status, ['historical_optimization_queued', 'historical_optimizing'], true),
+            in_array((string) $state->status, ['historical_optimization_queued', 'historical_optimizing', 'finalization_queued', 'finalizing'], true),
             409,
-            'Historical Choice Optimization is already running.'
+            'Historical Choice Optimization or finalization is already running.'
         );
 
         $from = (string) $state->status;
@@ -1039,6 +1042,7 @@ final class ChoiceOptimizationController extends Controller
             'context' => [
                 'pending_historical_reviews' => $pendingReview,
                 'optimization_components' => [
+                    'secondary_choice' => $includeSecondaryChoice,
                     'previous_bcs' => $includePreviousBcs,
                     'google_form' => $includeGoogleForm,
                     'written_track_filter' => true,
@@ -1057,6 +1061,7 @@ final class ChoiceOptimizationController extends Controller
             $includeGoogleForm,
             $previousBcsSourceIds,
             $googleFormBatchId,
+            $includeSecondaryChoice,
         );
 
         return redirect()
@@ -1092,7 +1097,8 @@ final class ChoiceOptimizationController extends Controller
         $state = $settings->state();
         $summary = (array) data_get($state->summary, 'historical_choice_optimization', []);
         $choiceValidationAuthority = $finalizedChoices->summary();
-        $optimizationInputBinding = $historicalInput->bindingSummary();
+        $includeSecondaryChoice = (bool) data_get($state->source_snapshot, 'optimization_components.secondary_choice', true);
+        $optimizationInputBinding = $historicalInput->bindingSummary($includeSecondaryChoice);
         $choiceCodeAbbrMap = $this->choiceCodeAbbrMap();
 
         return view('choice-optimization.historical-choices-index', compact(
@@ -1242,17 +1248,22 @@ final class ChoiceOptimizationController extends Controller
             return ['label' => 'BYPASSED', 'badge' => 'secondary', 'detail' => 'Optimization is disabled.', 'stored_status' => $storedStatus];
         }
 
+        if ((string) $state->status === 'finalized' && ! $state->is_stale
+            && data_get($state->source_snapshot, 'optimization_components.secondary_choice') === false) {
+            return ['label' => 'FINALIZED / ALLOCATION READY', 'badge' => 'green', 'detail' => 'Current finalized output uses the primary validated choice list as input.', 'stored_status' => $storedStatus];
+        }
+
         $batchStatus = (string) ($latestOmrBatch?->status ?? '');
         if (in_array($batchStatus, ['validation_queued', 'validating'], true)) {
-            return ['label' => 'OMR RE-VALIDATING', 'badge' => 'azure', 'detail' => 'Latest OMR batch is being validated against the current finalized Choice Validation.', 'stored_status' => $storedStatus];
+            return ['label' => 'SECONDARY CHOICE RE-VALIDATING', 'badge' => 'azure', 'detail' => 'Latest Secondary Choice batch is being validated against the current finalized Choice Validation.', 'stored_status' => $storedStatus];
         }
 
         if ($batchStatus === 'validated' && ($inputBinding['status'] ?? '') === 'STALE_EFFECTIVE_OVERRIDE_BLOCKED') {
-            return ['label' => 'OMR RE-APPROVAL REQUIRED', 'badge' => 'yellow', 'detail' => 'Re-validation finished. Approve & Consolidate the latest OMR batch before re-processing Optimization.', 'stored_status' => $storedStatus];
+            return ['label' => 'SECONDARY CHOICE RE-APPROVAL REQUIRED', 'badge' => 'yellow', 'detail' => 'Re-validation finished. Approve & Consolidate the latest Secondary Choice batch before re-processing Optimization.', 'stored_status' => $storedStatus];
         }
 
         if (($inputBinding['status'] ?? '') === 'STALE_EFFECTIVE_OVERRIDE_BLOCKED') {
-            return ['label' => 'OMR RE-VALIDATION REQUIRED', 'badge' => 'red', 'detail' => (string) ($inputBinding['message'] ?? 'Latest OMR authority must be re-validated.'), 'stored_status' => $storedStatus];
+            return ['label' => 'SECONDARY CHOICE RE-VALIDATION REQUIRED', 'badge' => 'red', 'detail' => (string) ($inputBinding['message'] ?? 'Latest Secondary Choice authority must be re-validated.'), 'stored_status' => $storedStatus];
         }
 
         if ((bool) $state->is_stale) {

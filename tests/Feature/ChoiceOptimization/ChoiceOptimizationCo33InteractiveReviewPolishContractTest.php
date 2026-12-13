@@ -20,7 +20,7 @@ final class ChoiceOptimizationCo33InteractiveReviewPolishContractTest extends Te
         $this->assertStringContainsString('Written Track:', $view);
         $this->assertStringContainsString('Registration Choice', $view);
         $this->assertStringContainsString('Finalized Validated Choice', $view);
-        $this->assertStringContainsString('OMR Options', $view);
+        $this->assertStringContainsString('Secondary Choice Options', $view);
         $this->assertStringContainsString('flex-wrap:nowrap', $view);
         $this->assertStringContainsString('#{{ str_pad((string)($i+1),2', $view);
     }
@@ -41,6 +41,6 @@ final class ChoiceOptimizationCo33InteractiveReviewPolishContractTest extends Te
         $this->assertStringContainsString('focusNextReview', $view);
         $this->assertStringContainsString('scrollIntoView', $view);
         $this->assertStringContainsString('Operator review complete.', $view);
-        $this->assertStringContainsString('Queue OMR Re-validation', $view);
+        $this->assertStringContainsString('Queue Secondary Choice Re-validation', $view);
     }
 }

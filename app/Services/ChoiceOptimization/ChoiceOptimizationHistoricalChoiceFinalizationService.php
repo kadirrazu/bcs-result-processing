@@ -49,6 +49,7 @@ final class ChoiceOptimizationHistoricalChoiceFinalizationService
 
             $snapshot = (array) $state->source_snapshot;
             $components = (array) ($snapshot['optimization_components'] ?? []);
+            $includeSecondaryChoice = (bool) ($components['secondary_choice'] ?? true);
             $includePreviousBcs = (bool) ($components['previous_bcs'] ?? false);
             $includeGoogleForm = (bool) ($components['google_form'] ?? false);
             $previousBcsSourceIds = array_values(array_map('intval', (array) ($components['previous_bcs_source_ids'] ?? [])));
@@ -75,7 +76,7 @@ final class ChoiceOptimizationHistoricalChoiceFinalizationService
                 throw new RuntimeException('Resolve every blocking historical cadre mapping issue before finalization.');
             }
 
-            $input = $this->input->snapshot();
+            $input = $this->input->snapshot($includeSecondaryChoice);
             $circular = $this->circular->verifiedSummary();
             $historicalHash = $includePreviousBcs ? $this->historical->historicalSnapshotHash($previousBcsSourceIds) : hash('sha256', 'PREVIOUS_BCS_NOT_SELECTED');
             $googleFormHash = $includeGoogleForm ? $this->consolidated->googleFormSnapshotHash($googleFormBatchId) : hash('sha256', 'GOOGLE_FORM_NOT_SELECTED');

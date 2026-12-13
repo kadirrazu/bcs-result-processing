@@ -28,8 +28,14 @@ final class ChoiceOptimizationHistoricalChoiceService
         private readonly ChoiceWrittenTrackProjectionService $trackProjection,
     ) {}
 
-    public function process(int $actorId, bool $includePreviousBcs = true, bool $includeGoogleForm = false, array $previousBcsSourceIds = [], ?int $googleFormBatchId = null): ChoiceOptimizationProcessingState
-    {
+    public function process(
+        int $actorId,
+        bool $includePreviousBcs = true,
+        bool $includeGoogleForm = false,
+        array $previousBcsSourceIds = [],
+        ?int $googleFormBatchId = null,
+        bool $includeSecondaryChoice = true,
+    ): ChoiceOptimizationProcessingState {
         if ($includePreviousBcs) {
             $this->assertHistoricalSourcesReady($previousBcsSourceIds);
         }
@@ -49,7 +55,7 @@ final class ChoiceOptimizationHistoricalChoiceService
         }
 
         $consolidationSummary = $this->consolidated->rebuild($includePreviousBcs, $includeGoogleForm, $previousBcsSourceIds, $googleFormBatchId);
-        $inputSnapshot = $this->input->snapshot();
+        $inputSnapshot = $this->input->snapshot($includeSecondaryChoice);
         $circularSummary = $this->circular->verifiedSummary();
         $circularEntries = $this->circular->entries()
             ->where('status', 'active')
@@ -177,6 +183,7 @@ final class ChoiceOptimizationHistoricalChoiceService
                 'google_form_snapshot_hash' => $googleFormHash,
                 'consolidated_historical_hash' => $consolidatedHash,
                 'optimization_components' => [
+                    'secondary_choice' => $includeSecondaryChoice,
                     'previous_bcs' => $includePreviousBcs,
                     'google_form' => $includeGoogleForm,
                     'written_track_filter' => true,

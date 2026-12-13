@@ -19,7 +19,7 @@ class ChoiceOptimizationCo4c36FinalizationFailureStateContractTest extends TestC
         );
 
         $tryPos = strpos($service, 'try {');
-        $inputPos = strpos($service, '$input = $this->input->snapshot();');
+        $inputPos = strpos($service, '$input = $this->input->snapshot($includeSecondaryChoice);');
         $hashPos = strpos($service, '$outputHash = $this->historical->outputHashFromDatabase();');
         $catchPos = strpos($service, 'catch (\\Throwable $e)');
 

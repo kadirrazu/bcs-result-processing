@@ -20,7 +20,7 @@ class ChoiceOptimizationCo310MinimalReviewAndTraceContractTest extends TestCase
         $this->assertStringContainsString('Processing Action', $batchView);
         $this->assertStringContainsString('Registration Choice', $batchView);
         $this->assertStringContainsString('Finalized Validated Choice', $batchView);
-        $this->assertStringContainsString('OMR Options', $batchView);
+        $this->assertStringContainsString('Secondary Choice Options', $batchView);
         $this->assertStringContainsString('Details', $batchView);
         $this->assertStringNotContainsString('Expansion / Removal Details', $batchView);
         $this->assertStringNotContainsString('JSON_PRETTY_PRINT', $batchView);

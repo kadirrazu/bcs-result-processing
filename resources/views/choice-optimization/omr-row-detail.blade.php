@@ -53,11 +53,11 @@
     <div class="container-xl">
         <div class="row align-items-center g-2">
             <div class="col">
-                <h2 class="page-title">OMR Choice Details</h2>
+                <h2 class="page-title">Secondary Choice Details</h2>
                 <div class="text-secondary mt-1">Batch #{{ $batch->id }} · Source Row {{ $row->source_row }}</div>
             </div>
             <div class="col-auto ms-auto">
-                <a href="{{ route('choice-optimization.omr.show',$batch) }}" class="btn btn-outline-secondary">Back to OMR Review</a>
+                <a href="{{ route('choice-optimization.omr.show',$batch) }}" class="btn btn-outline-secondary">Back to Secondary Choice Review</a>
             </div>
         </div>
     </div>
@@ -74,7 +74,7 @@
                     <div class="fw-semibold">{{ $candidate?->name ?: '—' }}</div>
                     <div class="small">Reg: <code>{{ $row->effective_reg ?: $row->raw_reg ?: '—' }}</code></div>
                     @if($row->raw_reg && $row->effective_reg && $row->raw_reg !== $row->effective_reg)
-                        <div class="small text-secondary">Raw OMR Reg: <code>{{ $row->raw_reg }}</code></div>
+                        <div class="small text-secondary">Raw Secondary Reg: <code>{{ $row->raw_reg }}</code></div>
                     @endif
                 </div>
                 <div class="col-md-2">
@@ -86,7 +86,7 @@
                     <div><span class="co-detail-code co-detail-track">{{ $row->written_qualified_track ?: '—' }}</span></div>
                 </div>
                 <div class="col-md-2">
-                    <div class="text-secondary small">OMR / Effective</div>
+                    <div class="text-secondary small">Secondary / Effective</div>
                     <div><strong>{{ $row->change_choice ?: '—' }}</strong> → <strong>{{ $row->effective_change_choice ?: '—' }}</strong></div>
                 </div>
                 <div class="col-md-2">
@@ -114,8 +114,8 @@
                     @foreach([
                         ['registration','Registration Choice',$registrationChoices,'Original application/registration source'],
                         ['validated','Finalized Validated Choice',$validatedChoices,'Finalized Choice Validation output'],
-                        ['omr','Raw OMR Choice',$rawChoices,'Choice written in Viva OMR'],
-                        ['clean_omr','Expanded / Validated OMR Choice',$cleanOmr,'OMR after full Choice Validation rules and expansion'],
+                        ['omr','Raw Secondary Choice',$rawChoices,'Choice from the uploaded source'],
+                        ['clean_omr','Expanded / Validated Secondary Choice',$cleanOmr,'Secondary Choice after full Choice Validation rules and expansion'],
                         ['effective','Current Effective Choice',$effectiveCodes,$effectiveChoice ? 'Approved consolidated choice' : 'Current derived preview before approval'],
                     ] as [$stageKey,$stage,$codes,$meaning])
                         <tr>
@@ -184,7 +184,7 @@
         <div class="card-header">
             <div>
                 <h3 class="card-title">Expansion / Removal Details</h3>
-                <div class="card-subtitle">Human-readable trace of what happened to each OMR choice and why.</div>
+                <div class="card-subtitle">Human-readable trace of what happened to each secondary choice and why.</div>
             </div>
         </div>
         <div class="table-responsive">
@@ -248,7 +248,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="text-center text-secondary py-4">No OMR choice transformation detail recorded.</td></tr>
+                    <tr><td colspan="6" class="text-center text-secondary py-4">No secondary choice transformation detail recorded.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -272,7 +272,7 @@
                     @endif
                 </div>
                 <div class="col-md-6">
-                    <div class="fw-semibold mb-1">OMR Decision Resolution</div>
+                    <div class="fw-semibold mb-1">Secondary Choice Decision Resolution</div>
                     @if($row->decision_resolution)
                         <div><code>{{ $row->decision_resolution }}</code></div>
                         <div>{{ $row->decision_resolution_reason }}</div>

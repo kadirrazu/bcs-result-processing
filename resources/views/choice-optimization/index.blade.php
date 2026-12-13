@@ -42,7 +42,7 @@
                                 </div>
                             </div>
                             <div class="col-md-6"><div class="border rounded p-3 h-100"><div class="text-secondary small">Allocation choice source</div><div class="fw-semibold">Finalized Allocation-ready Choice</div><div class="small text-secondary mt-2">Allocation can consume this source only when the effective state is FINALIZED / ALLOCATION READY.</div></div></div>
-                            <div class="col-12"><div class="alert alert-info mb-0">Viva OMR establishes the effective choice. For each run, selected Previous BCS Repository and available Google Form recommendations are consolidated once; the mandatory Written-track Filter runs last.</div></div>
+                            <div class="col-12"><div class="alert alert-info mb-0">An approved Secondary Choice batch can override the primary validated choice list for a run. For each run, selected Previous BCS Repository and available Google Form recommendations are consolidated once; the mandatory Written-track Filter runs last.</div></div>
                         </div>
                     </div>
                 </div>
@@ -93,8 +93,9 @@
         <div class="row row-cards">
             <div class="col-lg-5">
                 <div class="card h-100">
-                    <div class="card-header"><h3 class="card-title">Viva OMR Choice Source</h3></div>
+                    <div class="card-header"><h3 class="card-title">Secondary Choice Source</h3></div>
                     <div class="card-body">
+                        <div class="small text-secondary mb-2">Upload choice lists collected through Viva OMR, online re-choice, or another channel using this template.</div>
                         <div class="mb-3 text-secondary">Columns: <code>reg</code>, <code>change_choice</code>, <code>opt_01 ... opt_{{ str_pad((string) config('choice-optimization.omr_max_choices', 20), 2, '0', STR_PAD_LEFT) }}</code>.</div>
                         <div class="d-flex flex-wrap gap-2 mb-3">
                             <a class="btn btn-outline-secondary" href="{{ route('choice-optimization.omr.template') }}">Download Template</a>
@@ -111,7 +112,7 @@
             </div>
             <div class="col-lg-7">
                 <div class="card h-100">
-                    <div class="card-header"><h3 class="card-title">Latest OMR Batch</h3></div>
+                    <div class="card-header"><h3 class="card-title">Latest Secondary Choice Batch</h3></div>
                     <div class="card-body">
                         @if($latestOmrBatch)
                             <div class="row g-3">
@@ -121,7 +122,7 @@
                             </div>
                             <div class="mt-3"><a class="btn btn-outline-primary" href="{{ route('choice-optimization.omr.show', $latestOmrBatch) }}">Review Batch</a></div>
                         @else
-                            <div class="text-secondary">No Viva OMR source has been uploaded yet.</div>
+                            <div class="text-secondary">No Secondary Choice file has been uploaded yet.</div>
                         @endif
                     </div>
                 </div>
@@ -286,9 +287,14 @@
                     @if($historicalOptimizationRows > 0)
                         <a class="btn btn-outline-primary" href="{{ route('choice-optimization.historical-choices.index') }}">View Results</a>
                     @endif
-                    <form method="POST" action="{{ route('choice-optimization.historical-choices.process') }}" class="mb-0">
+                    <form id="choice-optimization-run-form" method="POST" action="{{ route('choice-optimization.historical-choices.process') }}" class="mb-0">
                         @csrf
                         <div class="d-flex flex-column gap-1 mb-2">
+                            <input type="hidden" name="include_secondary_choice" value="0">
+                            <label class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="include-secondary-choice" name="include_secondary_choice" value="1" checked>
+                                <span class="form-check-label">Use approved Secondary Choice</span>
+                            </label>
                             <label class="form-check mb-0">
                                 <input class="form-check-input" type="checkbox" name="include_previous_bcs" value="1" @checked($previousBcsRunAvailable) @disabled(!$previousBcsRunAvailable)>
                                 <span class="form-check-label">Previous BCS Repository <span class="text-secondary">{{ $previousBcsRunAvailable ? '(all INCLUDED sources)' : '(no INCLUDED source available)' }}</span></span>
@@ -307,7 +313,8 @@
                         <button
                             class="btn btn-primary"
                             type="submit"
-                            @disabled(!($optimizationInputBinding['can_process'] ?? false) || in_array((string)$state->status, ['historical_optimization_queued','historical_optimizing'], true))
+                            data-optimization-submit
+                            @disabled(in_array((string)$state->status, ['historical_optimization_queued','historical_optimizing','finalization_queued','finalizing'], true))
                         >
                             {{ $historicalOptimizationRows > 0 ? 'Re-process Optimization' : 'Process Optimization' }}
                         </button>
@@ -350,37 +357,43 @@
                     <div class="col-md-4">
                         <div class="border rounded p-3 h-100">
                             <div class="text-secondary small">Next Re-Process Input Binding</div>
+                            <div class="small" data-primary-only-binding hidden>
+                                <div><span class="badge bg-{{ ($primaryOnlyInputBinding['can_process'] ?? false) ? 'green' : 'red' }}-lt">{{ $primaryOnlyInputBinding['status_label'] ?? 'UNKNOWN' }}</span></div>
+                                <div class="mt-2">{{ $primaryOnlyInputBinding['message'] ?? '' }}</div>
+                            </div>
+                            <div data-secondary-binding>
                             <div><span class="badge bg-{{ $bindingReady ? 'green' : 'red' }}-lt">{{ $optimizationInputBinding['status_label'] ?? 'UNKNOWN' }}</span></div>
                             <div class="small mt-2">{{ $optimizationInputBinding['message'] ?? '' }}</div>
                             @if(!empty($optimizationInputBinding['effective_choice_validation_versions']))
                                 <div class="small text-secondary mt-1">Effective Choice CV version(s): {{ collect($optimizationInputBinding['effective_choice_validation_versions'])->map(fn($v) => 'v'.$v)->implode(', ') }}</div>
                             @endif
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 @if(!$bindingReady)
-                    <div class="alert alert-danger">
+                    <div class="alert alert-danger" data-secondary-binding>
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div>
                                 <strong>Optimization source binding blocked:</strong> {{ $optimizationInputBinding['message'] ?? 'Current Choice Validation source could not be bound safely.' }}
                                 @if(($optimizationInputBinding['status'] ?? '') === 'STALE_EFFECTIVE_OVERRIDE_BLOCKED')
-                                    <div class="small mt-1">The raw OMR upload is preserved. Re-validation reuses the latest batch; no OMR re-upload is required.</div>
+                                    <div class="small mt-1">Re-validation uses the existing upload. Clear the Secondary Choice checkbox to run with the primary validated choices.</div>
                                 @endif
                             </div>
                             @if(($optimizationInputBinding['status'] ?? '') === 'STALE_EFFECTIVE_OVERRIDE_BLOCKED' && $latestOmrBatch && (string)$latestOmrBatch->status === 'approved')
                                 <form method="POST" action="{{ route('choice-optimization.omr.revalidate', $latestOmrBatch) }}" class="mb-0">
                                     @csrf
-                                    <button class="btn btn-sm btn-danger text-nowrap" type="submit">Re-validate Latest OMR Batch #{{ $latestOmrBatch->id }}</button>
+                                    <button class="btn btn-sm btn-danger text-nowrap" type="submit">Re-validate Latest Secondary Choice Batch #{{ $latestOmrBatch->id }}</button>
                                 </form>
                             @elseif(($optimizationInputBinding['status'] ?? '') === 'STALE_EFFECTIVE_OVERRIDE_BLOCKED' && $latestOmrBatch)
-                                <a class="btn btn-sm btn-outline-danger text-nowrap" href="{{ route('choice-optimization.omr.show', $latestOmrBatch) }}">Open Latest OMR Batch #{{ $latestOmrBatch->id }}</a>
+                                <a class="btn btn-sm btn-outline-danger text-nowrap" href="{{ route('choice-optimization.omr.show', $latestOmrBatch) }}">Open Latest Secondary Choice Batch #{{ $latestOmrBatch->id }}</a>
                             @endif
                         </div>
                     </div>
                 @elseif(($optimizationInputBinding['status'] ?? '') === 'STALE_EFFECTIVE_FALLBACK_TO_LATEST_CV')
-                    <div class="alert alert-info">
-                        <strong>Latest Choice Validation will be used:</strong> the old Effective Choice contains no OMR override, so it will be ignored and Optimization will consume finalized Choice Validation v{{ $currentCvVersion }} directly.
+                    <div class="alert alert-info" data-secondary-binding>
+                        <strong>Latest Choice Validation will be used:</strong> the old Effective Choice contains no Secondary Choice overrides, so it will be ignored and Optimization will consume finalized Choice Validation v{{ $currentCvVersion }} directly.
                     </div>
                 @endif
 
@@ -605,3 +618,30 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(() => {
+    const form = document.getElementById('choice-optimization-run-form');
+    if (!form) return;
+
+    const secondary = document.getElementById('include-secondary-choice');
+    const button = form.querySelector('[data-optimization-submit]');
+    const busy = button.disabled;
+    const secondaryReady = @json((bool) ($optimizationInputBinding['can_process'] ?? false));
+    const primaryReady = @json((bool) ($primaryOnlyInputBinding['can_process'] ?? false));
+
+    function syncChoiceSource() {
+        document.querySelectorAll('[data-secondary-binding]').forEach(element => {
+            element.hidden = !secondary.checked;
+        });
+        document.querySelector('[data-primary-only-binding]').hidden = secondary.checked;
+        button.disabled = busy || !(secondary.checked ? secondaryReady : primaryReady);
+    }
+
+    secondary.addEventListener('change', syncChoiceSource);
+    window.addEventListener('pageshow', syncChoiceSource);
+    syncChoiceSource();
+})();
+</script>
+@endpush

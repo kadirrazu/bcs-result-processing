@@ -26,6 +26,7 @@ final class ProcessChoiceOptimizationHistoricalChoice implements ShouldQueue
         public readonly bool $includeGoogleForm = false,
         public readonly array $previousBcsSourceIds = [],
         public readonly ?int $googleFormBatchId = null,
+        public readonly bool $includeSecondaryChoice = true,
     ) {
         $this->onQueue((string) config('choice-optimization.queue', 'imports'));
     }
@@ -38,7 +39,14 @@ final class ProcessChoiceOptimizationHistoricalChoice implements ShouldQueue
         $connections->configure($exam);
 
         try {
-            $service->process($this->actorId, $this->includePreviousBcs, $this->includeGoogleForm, $this->previousBcsSourceIds, $this->googleFormBatchId);
+            $service->process(
+                $this->actorId,
+                $this->includePreviousBcs,
+                $this->includeGoogleForm,
+                $this->previousBcsSourceIds,
+                $this->googleFormBatchId,
+                $this->includeSecondaryChoice ?? true,
+            );
         } finally {
             $connections->disconnect();
         }

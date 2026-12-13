@@ -39,4 +39,24 @@ final class ChoiceOptimizationRunComponentSelectionContractTest extends TestCase
         $this->assertStringContainsString("'previous_bcs_source_ids' => \$previousBcsSourceIds", $controller);
         $this->assertStringContainsString("'google_form_batch_id' => \$googleFormBatchId", $controller);
     }
+
+    #[Test]
+    public function secondary_choice_selection_is_preserved_through_finalization(): void
+    {
+        $input = file_get_contents(app_path('Services/ChoiceOptimization/ChoiceOptimizationHistoricalInputService.php'));
+        $optimization = file_get_contents(app_path('Services/ChoiceOptimization/ChoiceOptimizationHistoricalChoiceService.php'));
+        $finalization = file_get_contents(app_path('Services/ChoiceOptimization/ChoiceOptimizationHistoricalChoiceFinalizationService.php'));
+        $job = file_get_contents(app_path('Jobs/ProcessChoiceOptimizationHistoricalChoice.php'));
+        $controller = file_get_contents(app_path('Http/Controllers/ChoiceOptimizationController.php'));
+        $view = file_get_contents(resource_path('views/choice-optimization/index.blade.php'));
+
+        $this->assertStringContainsString('type="hidden" name="include_secondary_choice" value="0"', $view);
+        $this->assertStringContainsString('$includeSecondaryChoice = (bool) ($validatedRun[\'include_secondary_choice\'] ?? true);', $controller);
+        $this->assertStringContainsString('$historicalInput->assertReadyForOptimization($includeSecondaryChoice)', $controller);
+        $this->assertStringContainsString('$this->includeSecondaryChoice ?? true', $job);
+        $this->assertStringContainsString('input->snapshot($includeSecondaryChoice)', $optimization);
+        $this->assertStringContainsString('input->snapshot($includeSecondaryChoice)', $finalization);
+        $this->assertStringContainsString("$" . "components['secondary_choice'] ?? true", $finalization);
+        $this->assertStringContainsString('$includeSecondaryChoice ? (int) ChoiceOptimizationEffectiveChoice::query()->count() : 0', $input);
+    }
 }

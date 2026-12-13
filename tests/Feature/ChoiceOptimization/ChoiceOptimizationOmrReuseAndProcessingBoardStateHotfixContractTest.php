@@ -17,8 +17,8 @@ class ChoiceOptimizationOmrReuseAndProcessingBoardStateHotfixContractTest extend
         $this->assertStringContainsString("['approved', 'validated', 'needs_review', 'validation_failed']", $controller);
         $this->assertStringContainsString('Only the latest approved OMR batch can be re-validated', $controller);
         $this->assertStringContainsString('Re-validate Against Current Choice Validation', $omrView);
-        $this->assertStringContainsString('Re-validate Latest OMR Batch #', $landing);
-        $this->assertStringContainsString('no OMR re-upload is required', $landing);
+        $this->assertStringContainsString('Re-validate Latest Secondary Choice Batch #', $landing);
+        $this->assertStringContainsString('Re-validation uses the existing upload.', $landing);
     }
 
     #[Test]
@@ -28,9 +28,9 @@ class ChoiceOptimizationOmrReuseAndProcessingBoardStateHotfixContractTest extend
         $landing = file_get_contents(resource_path('views/choice-optimization/index.blade.php'));
 
         $this->assertStringContainsString('choiceOptimizationBoardState', $controller);
-        $this->assertStringContainsString('OMR RE-VALIDATION REQUIRED', $controller);
-        $this->assertStringContainsString('OMR RE-VALIDATING', $controller);
-        $this->assertStringContainsString('OMR RE-APPROVAL REQUIRED', $controller);
+        $this->assertStringContainsString('SECONDARY CHOICE RE-VALIDATION REQUIRED', $controller);
+        $this->assertStringContainsString('SECONDARY CHOICE RE-VALIDATING', $controller);
+        $this->assertStringContainsString('SECONDARY CHOICE RE-APPROVAL REQUIRED', $controller);
         $this->assertStringContainsString('STALE / RE-PROCESS REQUIRED', $controller);
         $this->assertStringContainsString('Effective State', $landing);
         $this->assertStringContainsString('Stored stage:', $landing);

@@ -22,12 +22,12 @@ class ChoiceOptimizationCo391FunctionalRevalidationContractTest extends TestCase
         $this->assertStringContainsString('ProcessChoiceOptimizationOmrValidation::dispatch(', $controller);
 
         $this->assertStringContainsString('choice-optimization.omr.revalidate', $view);
-        $this->assertStringContainsString('Re-validate OMR Choices', $view);
+        $this->assertStringContainsString('Re-validate Secondary Choices', $view);
         $this->assertStringContainsString('Validation in progress…', $view);
-        $this->assertStringContainsString('Queue OMR Re-validation', $view);
+        $this->assertStringContainsString('Queue Secondary Choice Re-validation', $view);
 
         $this->assertStringContainsString('Processing Action', $view);
-        $this->assertStringContainsString('Validated OMR Choice:', $view);
+        $this->assertStringContainsString('Validated Secondary Choice:', $view);
         $this->assertStringContainsString('View validation trace', $view);
     }
 }

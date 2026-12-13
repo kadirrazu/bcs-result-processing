@@ -26,9 +26,9 @@ final class ChoiceOptimizationCo3OmrOverrideContractTest extends TestCase
         $this->assertStringContainsString('consider_no_as_yes_keep_options', $resolver);
         $this->assertStringContainsString('keep_no_discard_options', $resolver);
         $this->assertStringContainsString('Finalized Validated Choice', $view);
-        $this->assertStringContainsString('OMR Options', $view);
-        $this->assertStringContainsString('Consider NO as YES and keep the OMR options', $view);
-        $this->assertStringContainsString('Consider NO as NO and discard the OMR options', $view);
+        $this->assertStringContainsString('Secondary Choice Options', $view);
+        $this->assertStringContainsString('Consider NO as YES and keep the secondary choices', $view);
+        $this->assertStringContainsString('Consider NO as NO and discard the secondary choices', $view);
     }
 
     #[Test]
