@@ -19,6 +19,10 @@ final class AllocationA6CandidateReportingUiPolishContractTest extends TestCase
         self::assertStringContainsString("'choice_reporting'", $service);
         self::assertStringContainsString('ChoiceOptimizationEffectiveChoice', $service);
         self::assertStringContainsString('Previous BCS cutoff applied', $service);
+        self::assertStringContainsString('$a5->a4Run?->inputFreeze', $service);
+        self::assertStringContainsString('$effectiveChoices = (array) ($frozenCandidate?->choice_codes ?? []);', $service);
+        self::assertStringNotContainsString('$this->finalChoices->effectiveMap()', $service);
+        self::assertStringContainsString('Excluded from this run', $detail);
 
         self::assertStringContainsString('A8 — Allocation Reporting &amp; Export — Candidate Search', $list);
         self::assertStringContainsString('Total Candidates', $list);
@@ -32,8 +36,8 @@ final class AllocationA6CandidateReportingUiPolishContractTest extends TestCase
         self::assertStringContainsString('NON QUOTA', $detail);
         self::assertStringContainsString('Registration Choice', $detail);
         self::assertStringContainsString('Validated Choice', $detail);
-        self::assertStringContainsString('OMR Choice', $detail);
-        self::assertStringContainsString('Effective Choice', $detail);
+        self::assertStringContainsString('Secondary / Other Choices', $detail);
+        self::assertStringContainsString('Final Allocation-ready Choice', $detail);
         self::assertStringContainsString('Change Summary', $detail);
         self::assertStringContainsString('Final Allocation &amp; A5 Validity', $detail);
     }

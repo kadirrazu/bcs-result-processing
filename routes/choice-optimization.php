@@ -46,6 +46,7 @@ Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnect
         Route::post('/historical/{source}/matches/{match}/resolve', [ChoiceOptimizationController::class, 'resolveHistoricalMatch'])->name('historical.matches.resolve');
 
         Route::get('/omr/template', [ChoiceOptimizationController::class, 'omrTemplate'])->name('omr.template');
+        Route::post('/secondary-choice/decision', [ChoiceOptimizationController::class, 'updateSecondaryChoiceDecision'])->name('secondary-choice.decision');
         Route::post('/omr/upload', [ChoiceOptimizationController::class, 'uploadOmr'])->name('omr.upload');
         Route::get('/omr/{batch}', [ChoiceOptimizationController::class, 'showOmr'])->name('omr.show');
         Route::get('/omr/{batch}/row/{row}', [ChoiceOptimizationController::class, 'showOmrRow'])->name('omr.row.show');

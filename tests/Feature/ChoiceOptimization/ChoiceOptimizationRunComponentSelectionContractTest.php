@@ -12,7 +12,7 @@ final class ChoiceOptimizationRunComponentSelectionContractTest extends TestCase
     {
         $view = file_get_contents(resource_path('views/choice-optimization/index.blade.php'));
         $this->assertStringContainsString('name="include_previous_bcs"', $view);
-        $this->assertStringContainsString('@checked($previousBcsRunAvailable)', $view);
+        $this->assertStringContainsString('@checked($previousBcsSelected)', $view);
         $this->assertStringContainsString('name="include_google_form"', $view);
         $this->assertStringContainsString('Latest valid Google Form dataset', $view);
         $this->assertStringContainsString('Written-track Filter — mandatory / runs last', $view);
@@ -51,8 +51,12 @@ final class ChoiceOptimizationRunComponentSelectionContractTest extends TestCase
         $view = file_get_contents(resource_path('views/choice-optimization/index.blade.php'));
 
         $this->assertStringContainsString('type="hidden" name="include_secondary_choice" value="0"', $view);
-        $this->assertStringContainsString('$includeSecondaryChoice = (bool) ($validatedRun[\'include_secondary_choice\'] ?? true);', $controller);
+        $this->assertStringContainsString('$includeSecondaryChoice = (bool) ($validatedRun[\'include_secondary_choice\'] ?? $sourceSettings->secondary_choice_enabled);', $controller);
         $this->assertStringContainsString('$historicalInput->assertReadyForOptimization($includeSecondaryChoice)', $controller);
+        $this->assertStringContainsString("'last_run_components' => \$components", $controller);
+        $this->assertStringContainsString('! $lockedSettings->secondary_choice_enabled', $controller);
+        $this->assertStringContainsString('@checked($secondarySelected) @disabled(!$secondaryChoiceRunAvailable)', $view);
+        $this->assertStringContainsString('@checked($googleFormSelected) @disabled(!$googleFormRunAvailable)', $view);
         $this->assertStringContainsString('$this->includeSecondaryChoice ?? true', $job);
         $this->assertStringContainsString('input->snapshot($includeSecondaryChoice)', $optimization);
         $this->assertStringContainsString('input->snapshot($includeSecondaryChoice)', $finalization);

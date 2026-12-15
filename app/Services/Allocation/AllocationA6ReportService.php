@@ -11,6 +11,7 @@ use App\Models\CadreSubMaster;
 use App\Models\ChoiceOptimizationEffectiveChoice;
 use App\Models\ChoiceOptimizationHistoricalChoice;
 use App\Models\ChoiceOptimizationOmrStaging;
+use App\Models\ChoiceOptimizationProcessingState;
 use App\Models\ChoiceSourceItem;
 use App\Models\ChoiceValidationResult;
 use App\Models\CircularEntry;
@@ -25,15 +26,12 @@ use App\Models\TabulationProcessingState;
 use App\Models\TabulationResult;
 use App\Models\VivaResult;
 use App\Models\WrittenResult;
-use App\Services\ChoiceOptimization\FinalAllocationReadyChoiceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /** Read-only consolidated reporting queries bound to the current finalized A5. */
 final class AllocationA6ReportService
 {
-    public function __construct(private readonly FinalAllocationReadyChoiceService $finalChoices) {}
-
     public function currentTabulationRunId(): ?int
     {
         $state = TabulationProcessingState::query()->find(1);
@@ -99,8 +97,25 @@ final class AllocationA6ReportService
         $meritRunId = $this->currentMeritRunId();
         $a4 = AllocationA4Result::query()->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id)->where('reg', $reg)->first();
         $a5Result = $a5->candidateResults()->where('reg', $reg)->first();
-        $choiceValidation = ChoiceValidationResult::query()->where('registration_id', $registration->id)->latest('validation_version')->first();
-        $historicalChoice = ChoiceOptimizationHistoricalChoice::query()->where('registration_id', $registration->id)->latest('id')->first();
+        $freeze = $a5->a4Run?->inputFreeze;
+        $frozenCandidate = $freeze?->candidates()->where('registration_id', $registration->id)->first();
+        $validationVersion = data_get($freeze?->source_snapshot, 'choice_validation.validation_version');
+        $choiceValidation = ChoiceValidationResult::query()->where('registration_id', $registration->id)
+            ->when($validationVersion, fn ($query) => $query->where('validation_version', $validationVersion))
+            ->latest('validation_version')->first();
+
+        $optimizationState = ChoiceOptimizationProcessingState::query()->find(1);
+        $frozenOptimizationHash = (string) data_get($freeze?->source_snapshot, 'choice.base_choice_optimization_hash', $freeze?->choice_hash);
+        $optimizationMatchesFreeze = $frozenOptimizationHash !== ''
+            && hash_equals($frozenOptimizationHash, (string) $optimizationState?->dataset_hash);
+        $historicalChoice = $optimizationMatchesFreeze
+            ? ChoiceOptimizationHistoricalChoice::query()->where('registration_id', $registration->id)->first()
+            : null;
+        $secondaryChoiceSelected = data_get($freeze?->source_snapshot, 'allocation_ready_choice.secondary_choice_selected');
+        if ($secondaryChoiceSelected === null && $optimizationMatchesFreeze) {
+            $secondaryChoiceSelected = data_get($optimizationState?->source_snapshot, 'optimization_components.secondary_choice');
+        }
+
         $effectiveChoice = ChoiceOptimizationEffectiveChoice::query()->where('registration_id', $registration->id)->first();
         $omr = $effectiveChoice?->omr_staging_id
             ? ChoiceOptimizationOmrStaging::query()->find((int) $effectiveChoice->omr_staging_id)
@@ -114,26 +129,20 @@ final class AllocationA6ReportService
         $validatedChoices = array_values(array_filter((array) ($choiceValidation?->validated_choice_codes ?? []), fn ($v) => filled($v)));
         $omrChoices = array_values(array_filter((array) ($effectiveChoice?->omr_override_choice_codes ?? $omr?->validated_omr_choice_codes ?? []), fn ($v) => filled($v)));
 
-        // The A6 "Effective Choice" lane means the final allocation-ready sequence after all enabled optimization stages.
-        $finalMap = $this->finalChoices->effectiveMap();
-        $effectiveChoices = array_values(array_filter((array) (
-            $finalMap[(int) $registration->id]
-            ?? $historicalChoice?->final_choice_codes
-            ?? $effectiveChoice?->effective_choice_codes
-            ?? $validatedChoices
-        ), fn ($v) => filled($v)));
+        // Read the candidate sequence bound to this allocation run, including a genuinely empty list.
+        $effectiveChoices = (array) ($frozenCandidate?->choice_codes ?? []);
 
         $choiceCodes = collect($registrationChoices)
             ->merge($validatedChoices)->merge($omrChoices)->merge($effectiveChoices)
             ->map(fn ($v) => (int) $v)->filter()->unique()->values();
 
         $choiceSummary = collect();
-        if (filled($effectiveChoice?->change_reason_text)) {
+        if ($secondaryChoiceSelected !== false && filled($effectiveChoice?->change_reason_text)) {
             $choiceSummary->push((string) $effectiveChoice->change_reason_text);
         }
-        if (filled($omr?->decision_resolution_reason)) {
+        if ($secondaryChoiceSelected !== false && filled($omr?->decision_resolution_reason)) {
             $choiceSummary->push((string) $omr->decision_resolution_reason);
-        } elseif (filled($omr?->resolution_reason)) {
+        } elseif ($secondaryChoiceSelected !== false && filled($omr?->resolution_reason)) {
             $choiceSummary->push((string) $omr->resolution_reason);
         }
         if ($historicalChoice?->matched_cutoff) {
@@ -148,6 +157,9 @@ final class AllocationA6ReportService
         }
         if (! empty($historicalChoice?->removed_choice_codes)) {
             $choiceSummary->push('Historical optimization removed: '.collect((array) $historicalChoice->removed_choice_codes)->implode(', ').'.');
+        }
+        if (! empty($historicalChoice?->track_removed_choice_codes)) {
+            $choiceSummary->push('Written-track filter removed: '.collect((array) $historicalChoice->track_removed_choice_codes)->implode(', ').'.');
         }
         foreach ((array) ($historicalChoice?->warnings ?? []) as $warning) {
             $text = is_array($warning) ? ($warning['message'] ?? $warning['reason_message'] ?? null) : $warning;
@@ -177,6 +189,8 @@ final class AllocationA6ReportService
                 'registration' => $registrationChoices,
                 'validated' => $validatedChoices,
                 'omr' => $omrChoices,
+                'secondary_choice_selected' => $secondaryChoiceSelected,
+                'has_frozen_candidate' => $frozenCandidate !== null,
                 'effective' => $effectiveChoices,
                 'abbr' => $this->abbreviations($choiceCodes),
                 'summary' => $choiceSummary->filter()->unique()->values(),

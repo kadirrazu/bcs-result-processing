@@ -76,6 +76,7 @@ final class AllocationInputFreezeService
             'source' => $built['choice_source'],
             'dataset_hash' => $after['choice']['dataset_hash'],
             'row_count' => $built['choice_row_count'],
+            'secondary_choice_selected' => $after['choice']['secondary_choice_selected'] ?? null,
         ];
 
         $this->progress($progress, 'HASHING', 84, 'Calculating immutable input fingerprint and deterministic queue hash…');
@@ -329,6 +330,7 @@ final class AllocationInputFreezeService
             'choice' => array_filter([
                 'source' => $choiceSource,
                 'optimization_mandatory' => true,
+                'secondary_choice_selected' => data_get($state->source_snapshot, 'optimization_components.secondary_choice'),
                 // Do not alter the legacy snapshot shape when this optional
                 // layer is unused; existing current A2 freezes stay current.
                 'manual_adjustment_optional' => $this->finalChoices->hasActiveAdjustments() ? true : null,
@@ -646,7 +648,7 @@ final class AllocationInputFreezeService
     private function assertSameDirectSources(array $before, array $after): void
     {
         $keys = [
-            'circular.dataset_hash', 'choice_validation.dataset_hash', 'choice.source', 'choice.dataset_hash',
+            'circular.dataset_hash', 'choice_validation.dataset_hash', 'choice.source', 'choice.dataset_hash', 'choice.secondary_choice_selected',
             'tabulation.processing_run_id', 'tabulation.dataset_hash', 'merit.processing_run_id', 'merit.dataset_hash', 'allocation_settings.dataset_hash',
             'seat_breakup.version', 'seat_breakup.dataset_hash',
         ];

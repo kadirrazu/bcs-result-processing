@@ -93,7 +93,17 @@
         <div class="row row-cards">
             <div class="col-lg-5">
                 <div class="card h-100">
-                    <div class="card-header"><h3 class="card-title">Secondary Choice Source</h3></div>
+                    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                        <h3 class="card-title">Secondary Choice Source</h3>
+                        <span class="badge {{ $setting->secondary_choice_enabled ? 'bg-green-lt' : 'bg-secondary-lt' }}">{{ $setting->secondary_choice_enabled ? 'ON' : 'OFF' }}</span>
+                        <form method="POST" action="{{ route('choice-optimization.secondary-choice.decision') }}" class="ms-auto">
+                            @csrf
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Secondary Choice source">
+                                <button class="btn {{ $setting->secondary_choice_enabled ? 'btn-primary' : 'btn-outline-secondary' }}" name="secondary_choice_enabled" value="1" aria-pressed="{{ $setting->secondary_choice_enabled ? 'true' : 'false' }}">On</button>
+                                <button class="btn {{ $setting->secondary_choice_enabled ? 'btn-outline-secondary' : 'btn-primary' }}" name="secondary_choice_enabled" value="0" aria-pressed="{{ $setting->secondary_choice_enabled ? 'false' : 'true' }}">Off</button>
+                            </div>
+                        </form>
+                    </div>
                     <div class="card-body">
                         <div class="small text-secondary mb-2">Upload choice lists collected through Viva OMR, online re-choice, or another channel using this template.</div>
                         <div class="mb-3 text-secondary">Columns: <code>reg</code>, <code>change_choice</code>, <code>opt_01 ... opt_{{ str_pad((string) config('choice-optimization.omr_max_choices', 20), 2, '0', STR_PAD_LEFT) }}</code>.</div>
@@ -275,51 +285,57 @@
             </form>
         </div>
 
-        <div class="card mt-3">
-            <div class="card-header">
+        @php
+            $secondarySelected = $secondaryChoiceRunAvailable && ($lastRunComponents['secondary_choice'] ?? true);
+            $previousBcsSelected = $previousBcsRunAvailable && ($lastRunComponents['previous_bcs'] ?? true);
+            $googleFormSelected = $googleFormRunAvailable && ($lastRunComponents['google_form'] ?? true);
+            $runBusy = in_array((string) $state->status, ['historical_optimization_queued', 'historical_optimizing', 'finalization_queued', 'finalizing'], true);
+            $selectedBinding = $secondarySelected ? $optimizationInputBinding : $primaryOnlyInputBinding;
+        @endphp
+        <div class="card mt-3 border-primary">
+            <div class="card-header d-flex flex-wrap gap-3 align-items-center justify-content-between">
                 <div>
-                    <h3 class="card-title">Choice Optimization Run</h3>
-                    <div class="card-subtitle">
-                        Selected historical sources are consolidated into one recommendation set and one cutoff is applied. The mandatory Written-track Filter then runs LAST.
-                    </div>
+                    <h3 class="card-title mb-1">Choice Optimization Run</h3>
+                    <div class="card-subtitle">Choose sources for the next run. The last queued selection is preselected.</div>
                 </div>
-                <div class="ms-auto d-flex gap-2">
-                    @if($historicalOptimizationRows > 0)
-                        <a class="btn btn-outline-primary" href="{{ route('choice-optimization.historical-choices.index') }}">View Results</a>
-                    @endif
-                    <form id="choice-optimization-run-form" method="POST" action="{{ route('choice-optimization.historical-choices.process') }}" class="mb-0">
-                        @csrf
-                        <div class="d-flex flex-column gap-1 mb-2">
-                            <input type="hidden" name="include_secondary_choice" value="0">
-                            <label class="form-check mb-0">
-                                <input class="form-check-input" type="checkbox" id="include-secondary-choice" name="include_secondary_choice" value="1" checked>
-                                <span class="form-check-label">Use approved Secondary Choice</span>
-                            </label>
-                            <label class="form-check mb-0">
-                                <input class="form-check-input" type="checkbox" name="include_previous_bcs" value="1" @checked($previousBcsRunAvailable) @disabled(!$previousBcsRunAvailable)>
-                                <span class="form-check-label">Previous BCS Repository <span class="text-secondary">{{ $previousBcsRunAvailable ? '(all INCLUDED sources)' : '(no INCLUDED source available)' }}</span></span>
-                            </label>
-                            @if($googleFormRunAvailable)
-                                <label class="form-check mb-0">
-                                    <input class="form-check-input" type="checkbox" name="include_google_form" value="1" checked>
-                                    <span class="form-check-label">Latest valid Google Form dataset</span>
-                                </label>
-                            @endif
-                            <label class="form-check mb-0">
-                                <input class="form-check-input" type="checkbox" checked disabled>
-                                <span class="form-check-label fw-semibold">Written-track Filter — mandatory / runs last</span>
+                @if($historicalOptimizationRows > 0)
+                    <a class="btn btn-primary" href="{{ route('choice-optimization.historical-choices.index') }}">View Results</a>
+                @endif
+            </div>
+            <div class="card-body border-bottom">
+                <form id="choice-optimization-run-form" method="POST" action="{{ route('choice-optimization.historical-choices.process') }}" data-run-busy="{{ $runBusy ? '1' : '0' }}">
+                    @csrf
+                    <input type="hidden" name="include_secondary_choice" value="0">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-check h-100 border rounded-3 p-3 ps-5 mb-0 {{ $secondaryChoiceRunAvailable ? '' : 'bg-light' }}">
+                                <input class="form-check-input" type="checkbox" id="include-secondary-choice" name="include_secondary_choice" value="1" @checked($secondarySelected) @disabled(!$secondaryChoiceRunAvailable)>
+                                <span class="form-check-label fw-semibold">Use approved Secondary Choice</span>
+                                <span class="form-check-description">{{ !$setting->secondary_choice_enabled ? 'Source is off.' : ($secondaryChoiceRunAvailable ? 'Apply approved revised choices.' : 'An approved batch is required.') }}</span>
                             </label>
                         </div>
-                        <button
-                            class="btn btn-primary"
-                            type="submit"
-                            data-optimization-submit
-                            @disabled(in_array((string)$state->status, ['historical_optimization_queued','historical_optimizing','finalization_queued','finalizing'], true))
-                        >
-                            {{ $historicalOptimizationRows > 0 ? 'Re-process Optimization' : 'Process Optimization' }}
+                        <div class="col-md-4">
+                            <label class="form-check h-100 border rounded-3 p-3 ps-5 mb-0 {{ $previousBcsRunAvailable ? '' : 'bg-light' }}">
+                                <input class="form-check-input" type="checkbox" name="include_previous_bcs" value="1" @checked($previousBcsSelected) @disabled(!$previousBcsRunAvailable)>
+                                <span class="form-check-label fw-semibold">Previous BCS Repository</span>
+                                <span class="form-check-description">{{ $previousBcsRunAvailable ? 'Use all INCLUDED historical sources.' : 'No INCLUDED source is available.' }}</span>
+                            </label>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-check h-100 border rounded-3 p-3 ps-5 mb-0 {{ $googleFormRunAvailable ? '' : 'bg-light' }}">
+                                <input class="form-check-input" type="checkbox" name="include_google_form" value="1" @checked($googleFormSelected) @disabled(!$googleFormRunAvailable)>
+                                <span class="form-check-label fw-semibold">Latest valid Google Form dataset</span>
+                                <span class="form-check-description">{{ $setting->google_form_enabled !== true ? 'Source is off.' : ($googleFormRunAvailable ? 'Use the latest accepted recommendations.' : 'An accepted dataset is required.') }}</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+                        <span class="text-secondary small">Written-track Filter — mandatory / runs last</span>
+                        <button class="btn btn-outline-primary" type="submit" data-optimization-submit @disabled($runBusy || !($selectedBinding['can_process'] ?? false))>
+                            {{ $runBusy ? 'Processing…' : ($historicalOptimizationRows > 0 ? 'Re-process Optimization' : 'Process Optimization') }}
                         </button>
-                    </form>
-                </div>
+                    </div>
+                </form>
             </div>
             <div class="card-body">
                 @php
@@ -357,11 +373,11 @@
                     <div class="col-md-4">
                         <div class="border rounded p-3 h-100">
                             <div class="text-secondary small">Next Re-Process Input Binding</div>
-                            <div class="small" data-primary-only-binding hidden>
+                            <div class="small" data-primary-only-binding @if($secondarySelected) hidden @endif>
                                 <div><span class="badge bg-{{ ($primaryOnlyInputBinding['can_process'] ?? false) ? 'green' : 'red' }}-lt">{{ $primaryOnlyInputBinding['status_label'] ?? 'UNKNOWN' }}</span></div>
                                 <div class="mt-2">{{ $primaryOnlyInputBinding['message'] ?? '' }}</div>
                             </div>
-                            <div data-secondary-binding>
+                            <div data-secondary-binding @if(!$secondarySelected) hidden @endif>
                             <div><span class="badge bg-{{ $bindingReady ? 'green' : 'red' }}-lt">{{ $optimizationInputBinding['status_label'] ?? 'UNKNOWN' }}</span></div>
                             <div class="small mt-2">{{ $optimizationInputBinding['message'] ?? '' }}</div>
                             @if(!empty($optimizationInputBinding['effective_choice_validation_versions']))
@@ -373,7 +389,7 @@
                 </div>
 
                 @if(!$bindingReady)
-                    <div class="alert alert-danger" data-secondary-binding>
+                    <div class="alert alert-danger" data-secondary-binding @if(!$secondarySelected) hidden @endif>
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div>
                                 <strong>Optimization source binding blocked:</strong> {{ $optimizationInputBinding['message'] ?? 'Current Choice Validation source could not be bound safely.' }}
@@ -392,7 +408,7 @@
                         </div>
                     </div>
                 @elseif(($optimizationInputBinding['status'] ?? '') === 'STALE_EFFECTIVE_FALLBACK_TO_LATEST_CV')
-                    <div class="alert alert-info" data-secondary-binding>
+                    <div class="alert alert-info" data-secondary-binding @if(!$secondarySelected) hidden @endif>
                         <strong>Latest Choice Validation will be used:</strong> the old Effective Choice contains no Secondary Choice overrides, so it will be ignored and Optimization will consume finalized Choice Validation v{{ $currentCvVersion }} directly.
                     </div>
                 @endif
@@ -627,16 +643,17 @@
 
     const secondary = document.getElementById('include-secondary-choice');
     const button = form.querySelector('[data-optimization-submit]');
-    const busy = button.disabled;
+    const busy = form.dataset.runBusy === '1';
     const secondaryReady = @json((bool) ($optimizationInputBinding['can_process'] ?? false));
     const primaryReady = @json((bool) ($primaryOnlyInputBinding['can_process'] ?? false));
 
     function syncChoiceSource() {
+        const useSecondary = secondary.checked && !secondary.disabled;
         document.querySelectorAll('[data-secondary-binding]').forEach(element => {
-            element.hidden = !secondary.checked;
+            element.hidden = !useSecondary;
         });
-        document.querySelector('[data-primary-only-binding]').hidden = secondary.checked;
-        button.disabled = busy || !(secondary.checked ? secondaryReady : primaryReady);
+        document.querySelector('[data-primary-only-binding]').hidden = useSecondary;
+        button.disabled = busy || !(useSecondary ? secondaryReady : primaryReady);
     }
 
     secondary.addEventListener('change', syncChoiceSource);

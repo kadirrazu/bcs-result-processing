@@ -12,6 +12,8 @@ final class ChoiceOptimizationSetting extends ExaminationModel
     {
         return [
             'optimization_enabled' => 'boolean',
+            'secondary_choice_enabled' => 'boolean',
+            'last_run_components' => 'array',
             'google_form_enabled' => 'boolean',
             'google_form_decided_at' => 'datetime',
         ];

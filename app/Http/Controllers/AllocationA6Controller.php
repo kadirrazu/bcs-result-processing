@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessAllocationA6Export;
 use App\Models\AllocationA4Result;
 use App\Models\AllocationA5Run;
+use App\Models\AllocationInputCandidate;
 use App\Models\AllocationSpecialRequirementReviewEvent;
 use App\Models\CircularEntry;
 use App\Models\AllocationA6ExportAudit;
@@ -188,7 +189,15 @@ final class AllocationA6Controller extends Controller
         $names = Registration::query()->whereIn('id', $results->pluck('registration_id'))->pluck('name', 'id');
         $dispositionMap = $this->dispositions->dispositionMap($a5, $results->pluck('registration_id'));
 
-        return view('allocation.a6.cadre-show', compact('a5', 'cadre', 'results', 'names', 'status', 'dispositionMap'));
+        // Follow the Merit result referenced by the candidate's frozen Allocation input.
+        $technicalInputIds = $results->getCollection()->where('merit_source', 'TECHNICAL_CADRE_MERIT')
+            ->pluck('input_candidate_id')->filter()->unique();
+        $technicalMeritPositions = $technicalInputIds->isEmpty() ? collect() : AllocationInputCandidate::query()
+            ->join('merit_results', 'merit_results.id', '=', 'allocation_input_candidates.merit_result_id')
+            ->whereIn('allocation_input_candidates.id', $technicalInputIds)
+            ->pluck('merit_results.technical_merit_position', 'allocation_input_candidates.id');
+
+        return view('allocation.a6.cadre-show', compact('a5', 'cadre', 'results', 'names', 'status', 'dispositionMap', 'technicalMeritPositions'));
     }
 
     public function summary(

@@ -57,6 +57,8 @@
 <style>
 .a6-choice-block{margin-bottom:1rem}
 .a6-choice-title{font-weight:600;margin-bottom:.4rem}
+.a6-choice-final{background:var(--tblr-bg-surface-secondary);border:1px solid var(--tblr-border-color);border-radius:.5rem;padding:.85rem}
+.a6-choice-excluded .a6-choice-lane{opacity:.72}
 .a6-choice-lane{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:.3rem;width:100%;align-items:stretch}
 .a6-choice-chip{min-width:0;padding:.3rem .15rem;border:1px solid var(--tblr-border-color);border-radius:.35rem;text-align:center;background:var(--tblr-bg-surface);line-height:1.15;overflow:hidden}
 .a6-choice-chip .small{font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
@@ -79,18 +81,41 @@
 
 <div class="col-md-6"><div class="card h-100"><div class="card-header"><h3 class="card-title">Merit</h3></div><div class="card-body">@if($x=$data['merit'])<dl class="row mb-0"><dt class="col-5">Common Merit</dt><dd class="col-7">{{ $x->common_merit_position ?? '—' }}</dd><dt class="col-5">General Merit</dt><dd class="col-7">{{ $x->general_merit_position ?? '—' }}</dd><dt class="col-5">Technical Merit</dt><dd class="col-7">{{ $x->technical_merit_position ?? '—' }}</dd><dt class="col-5">Cadre Merit Map</dt><dd class="col-7 small"><code>{{ \App\Models\MeritResult::allMeritTechJson($x->all_merit_tech) }}</code></dd></dl>@else<span class="text-secondary">No current finalized Merit record.</span>@endif</div></div></div>
 
-<div class="col-12"><div class="card"><div class="card-header"><div><h3 class="card-title">Choice Validation / Optimization</h3><div class="card-subtitle">Registration source through final allocation-ready Effective Choice.</div></div></div><div class="card-body">
-    @foreach([['Registration Choice','registration'],['Validated Choice','validated'],['OMR Choice','omr'],['Effective Choice','effective']] as [$label,$key])
+<div class="col-12"><div class="card"><div class="card-header"><div><h3 class="card-title">Choice Validation / Optimization</h3><div class="card-subtitle">Compare source lists with the frozen Allocation-ready Choice.</div></div></div><div class="card-body">
+    @foreach([
+        'registration' => 'Registration Choice',
+        'validated' => 'Validated Choice',
+        'omr' => 'Secondary / Other Choices',
+        'effective' => 'Final Allocation-ready Choice',
+    ] as $key => $label)
+        @continue($key === 'omr' && empty($choice[$key]))
         @php
+            $secondaryExcluded = $key === 'omr' && ($choice['secondary_choice_selected'] ?? null) === false;
             $effectiveAllocatedCode = (! $coded && $key === 'effective' && $allocation) ? (int)$allocation->cadre_code : null;
         @endphp
-        <div class="a6-choice-block">
-            <div class="a6-choice-title">{{ $label }}</div>
-            <div class="a6-choice-lane">{!! $choiceLane((array)($choice[$key] ?? []), $choice['abbr'] ?? collect(), $effectiveAllocatedCode) !!}</div>
+        <div class="a6-choice-block {{ $key === 'effective' ? 'a6-choice-final' : '' }} {{ $secondaryExcluded ? 'a6-choice-excluded text-secondary' : '' }}">
+            <div class="a6-choice-title">
+                {{ $label }}
+                @if($secondaryExcluded)<span class="badge bg-secondary-lt ms-1">Excluded from this run</span>@endif
+            </div>
+            @if($key === 'effective' && ! ($choice['has_frozen_candidate'] ?? false))
+                <div class="text-secondary">No frozen Allocation input for this candidate.</div>
+            @elseif($key === 'effective' && empty($choice[$key]))
+                <div class="text-secondary">No Allocation-ready choices in the frozen input.</div>
+            @else
+                <div class="a6-choice-lane">{!! $choiceLane((array)($choice[$key] ?? []), $choice['abbr'] ?? collect(), $effectiveAllocatedCode) !!}</div>
+            @endif
         </div>
     @endforeach
-    <hr class="my-3"><div class="fw-semibold mb-2">Change Summary</div>
-    @if(($choice['summary'] ?? collect())->isNotEmpty())<ul class="mb-0 ps-3">@foreach($choice['summary'] as $summary)<li class="mb-1">{{ $summary }}</li>@endforeach</ul>@else<div class="text-secondary">No recorded transformation/cut-off reason. Effective Choice follows the available validated source.</div>@endif
+    @if(($choice['summary'] ?? collect())->isNotEmpty())
+        <hr class="my-3">
+        <div class="fw-semibold mb-2">Change Summary</div>
+        <ul class="mb-0 ps-3">
+            @foreach($choice['summary'] as $summary)
+                <li class="mb-1">{{ $summary }}</li>
+            @endforeach
+        </ul>
+    @endif
     @if($x=$data['choice_validation'])<div class="small text-secondary mt-3">Choice Validation v{{ $x->validation_version }} · {{ strtoupper((string)$x->status) }}</div>@endif
 </div></div></div>
 

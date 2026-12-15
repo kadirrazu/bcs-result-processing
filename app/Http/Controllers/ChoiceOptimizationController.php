@@ -40,6 +40,7 @@ use App\Support\Examinations\ExaminationContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -64,6 +65,10 @@ final class ChoiceOptimizationController extends Controller
         $choiceValidationAuthority = $finalizedChoices->summary();
         $optimizationInputBinding = $historicalInput->bindingSummary();
         $latestOmrBatch = ChoiceOptimizationOmrBatch::query()->latest('id')->first();
+        $secondaryChoiceRunAvailable = $setting->secondary_choice_enabled
+            && ChoiceOptimizationEffectiveChoice::query()->exists();
+        $lastRunComponents = $setting->last_run_components
+            ?? (array) data_get($state->source_snapshot, 'optimization_components', []);
 
         $historicalRepositories = collect();
         $historicalSourceMap = collect();
@@ -124,11 +129,12 @@ final class ChoiceOptimizationController extends Controller
          * legitimately retain status=historical_optimized as historical evidence while
          * being stale because Choice Validation changed. Never present that as current.
          */
+        $primaryOnlyInputBinding = $historicalInput->bindingSummary(false);
         $processingBoardState = $this->choiceOptimizationBoardState(
             $setting->optimization_enabled,
             $state,
-            $latestOmrBatch,
-            $optimizationInputBinding,
+            $setting->secondary_choice_enabled ? $latestOmrBatch : null,
+            $setting->secondary_choice_enabled ? $optimizationInputBinding : $primaryOnlyInputBinding,
         );
 
         return view('choice-optimization.index', [
@@ -136,7 +142,9 @@ final class ChoiceOptimizationController extends Controller
             'state' => $state,
             'choiceValidationAuthority' => $choiceValidationAuthority,
             'optimizationInputBinding' => $optimizationInputBinding,
-            'primaryOnlyInputBinding' => $historicalInput->bindingSummary(false),
+            'primaryOnlyInputBinding' => $primaryOnlyInputBinding,
+            'secondaryChoiceRunAvailable' => $secondaryChoiceRunAvailable,
+            'lastRunComponents' => $lastRunComponents,
             'latestOmrBatch' => $latestOmrBatch,
             'omrBatches' => $setting->optimization_enabled
                 ? ChoiceOptimizationOmrBatch::query()->latest('id')->limit(10)->get()
@@ -188,6 +196,20 @@ final class ChoiceOptimizationController extends Controller
             'success',
             'Choice Optimization is mandatory. Historical sources are selected per run; Written-track Filter always runs last.'
         );
+    }
+
+    public function updateSecondaryChoiceDecision(Request $request, ChoiceOptimizationSettingsService $settings): RedirectResponse
+    {
+        $this->assertOptimizationEnabled($settings);
+        $request->validate(['secondary_choice_enabled' => ['required', 'boolean']]);
+        $enabled = $request->boolean('secondary_choice_enabled');
+        $actorId = (int) $request->user()->getAuthIdentifier();
+
+        $settings->updateSecondaryChoiceEnabled($enabled, $actorId);
+
+        return back()->with('success', $enabled
+            ? 'Secondary Choice is enabled for future runs.'
+            : 'Secondary Choice is off for future runs.');
     }
 
     public function omrTemplate(ChoiceOptimizationSettingsService $settings, ChoiceOptimizationOmrTemplateService $service): BinaryFileResponse
@@ -940,7 +962,9 @@ final class ChoiceOptimizationController extends Controller
             'include_secondary_choice' => ['sometimes', 'required', 'boolean'],
             'include_google_form' => ['nullable', 'boolean'],
         ]);
-        $includeSecondaryChoice = (bool) ($validatedRun['include_secondary_choice'] ?? true);
+        $sourceSettings = $settings->setting();
+        $includeSecondaryChoice = (bool) ($validatedRun['include_secondary_choice'] ?? $sourceSettings->secondary_choice_enabled);
+        abort_if($includeSecondaryChoice && ! $sourceSettings->secondary_choice_enabled, 409, 'Secondary Choice is off for this examination.');
         $includePreviousBcs = (bool) ($validatedRun['include_previous_bcs'] ?? false);
         $includeGoogleForm = (bool) ($validatedRun['include_google_form'] ?? false);
 
@@ -959,10 +983,9 @@ final class ChoiceOptimizationController extends Controller
         );
         $historicalInput->assertReadyForOptimization($includeSecondaryChoice);
 
-        $googleFormSetting = $settings->setting();
         if ($includeGoogleForm) {
             abort_unless(
-                $googleFormSetting->google_form_enabled === true,
+                $sourceSettings->google_form_enabled === true,
                 409,
                 'Google Form is not enabled for this examination and cannot be selected for this run.'
             );
@@ -1016,43 +1039,52 @@ final class ChoiceOptimizationController extends Controller
         $previousBcsSourceIds = $includePreviousBcs
             ? ChoiceOptimizationHistoricalSource::query()->where('included_in_optimization', true)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all()
             : [];
+        abort_if($includePreviousBcs && $previousBcsSourceIds === [], 409, 'No Previous BCS source is included for this examination.');
         $googleFormBatchId = $includeGoogleForm ? (int) $latestGoogleFormBatch->id : null;
 
-        $state = $settings->state();
-        abort_if(
-            in_array((string) $state->status, ['historical_optimization_queued', 'historical_optimizing', 'finalization_queued', 'finalizing'], true),
-            409,
-            'Historical Choice Optimization or finalization is already running.'
-        );
+        $components = [
+            'secondary_choice' => $includeSecondaryChoice,
+            'previous_bcs' => $includePreviousBcs,
+            'google_form' => $includeGoogleForm,
+            'written_track_filter' => true,
+            'written_track_filter_order' => 'LAST',
+            'previous_bcs_source_ids' => $previousBcsSourceIds,
+            'google_form_batch_id' => $googleFormBatchId,
+        ];
+        $settings->state();
+        DB::connection('exam')->transaction(function () use ($sourceSettings, $request, $components, $pendingReview): void {
+            $lockedSettings = $sourceSettings->newQuery()->whereKey($sourceSettings->getKey())->lockForUpdate()->firstOrFail();
+            abort_if($components['secondary_choice'] && ! $lockedSettings->secondary_choice_enabled, 409, 'Secondary Choice is off for this examination.');
+            abort_if($components['google_form'] && ! $lockedSettings->google_form_enabled, 409, 'Google Form is off for this examination.');
+            $state = ChoiceOptimizationProcessingState::query()->whereKey(1)->lockForUpdate()->firstOrFail();
+            abort_if(
+                in_array((string) $state->status, ['historical_optimization_queued', 'historical_optimizing', 'finalization_queued', 'finalizing'], true),
+                409,
+                'Historical Choice Optimization or finalization is already running.'
+            );
 
-        $from = (string) $state->status;
-        $state->update([
-            'status' => 'historical_optimization_queued',
-            'is_stale' => true,
-            'stale_reason' => 'Historical Choice Optimization is queued.',
-            'finalized_by' => null,
-            'finalized_at' => null,
-        ]);
+            $from = (string) $state->status;
+            $state->update([
+                'status' => 'historical_optimization_queued',
+                'is_stale' => true,
+                'stale_reason' => 'Historical Choice Optimization is queued.',
+                'finalized_by' => null,
+                'finalized_at' => null,
+            ]);
+            $lockedSettings->forceFill(['last_run_components' => $components])->save();
 
-        ChoiceOptimizationProcessingAudit::query()->create([
-            'event' => 'HISTORICAL_CHOICE_OPTIMIZATION_QUEUED',
-            'actor_id' => (int) $request->user()->getAuthIdentifier(),
-            'from_status' => $from,
-            'to_status' => 'historical_optimization_queued',
-            'context' => [
-                'pending_historical_reviews' => $pendingReview,
-                'optimization_components' => [
-                    'secondary_choice' => $includeSecondaryChoice,
-                    'previous_bcs' => $includePreviousBcs,
-                    'google_form' => $includeGoogleForm,
-                    'written_track_filter' => true,
-                    'written_track_filter_order' => 'LAST',
-                    'previous_bcs_source_ids' => $previousBcsSourceIds,
-                    'google_form_batch_id' => $googleFormBatchId,
+            ChoiceOptimizationProcessingAudit::query()->create([
+                'event' => 'HISTORICAL_CHOICE_OPTIMIZATION_QUEUED',
+                'actor_id' => (int) $request->user()->getAuthIdentifier(),
+                'from_status' => $from,
+                'to_status' => 'historical_optimization_queued',
+                'context' => [
+                    'pending_historical_reviews' => $pendingReview,
+                    'optimization_components' => $components,
                 ],
-            ],
-            'created_at' => now(),
-        ]);
+                'created_at' => now(),
+            ]);
+        });
 
         ProcessChoiceOptimizationHistoricalChoice::dispatch(
             (int) $examId,

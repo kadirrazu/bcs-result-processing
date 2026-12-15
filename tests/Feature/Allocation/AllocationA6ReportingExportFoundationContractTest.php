@@ -69,6 +69,9 @@ final class AllocationA6ReportingExportFoundationContractTest extends TestCase
         foreach (['Registration','Preliminary','Written','Viva','Tabulation','Choice Validation / Optimization','Merit','Final Allocation &amp; A5 Validity'] as $label) {
             self::assertStringContainsString($label, $detail);
         }
-        self::assertStringContainsString('Merit Position', $cadre);
+        self::assertStringContainsString('Merit Position (G/T)', $cadre);
+        self::assertStringContainsString('Cadre Merit Position', $cadre);
+        self::assertStringContainsString("'allocation_input_candidates.merit_result_id'", $controller);
+        self::assertStringContainsString("'merit_results.technical_merit_position'", $controller);
     }
 }
