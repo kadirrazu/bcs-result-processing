@@ -7,8 +7,12 @@ use App\Models\AllocationA5Run;
 use App\Models\BachelorSubject;
 use App\Models\Gender;
 use App\Models\ChoiceOptimizationProcessingState;
+use App\Models\ChoiceOptimizationHistoricalMatch;
+use App\Models\ChoiceOptimizationHistoricalSource;
 use App\Models\ChoiceOptimizationConsolidatedHistoricalRecommendation;
 use App\Services\Merit\MeritFinalizedDatasetService;
+use App\Services\ChoiceOptimization\ChoiceOptimizationHistoricalChoiceService;
+use Illuminate\Database\Eloquent\Builder;
 use App\Services\NonCadre\NonCadreReadinessService;
 use Illuminate\Support\Collection;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -17,7 +21,11 @@ use Illuminate\Validation\ValidationException;
 
 final class NonCadreAllocationService
 {
-    public function __construct(private readonly NonCadreReadinessService $readiness, private readonly MeritFinalizedDatasetService $merit) {}
+    public function __construct(
+        private readonly NonCadreReadinessService $readiness,
+        private readonly MeritFinalizedDatasetService $merit,
+        private readonly ChoiceOptimizationHistoricalChoiceService $historicalChoice,
+    ) {}
 
     public function prerequisites(): array
     {
@@ -26,7 +34,18 @@ final class NonCadreAllocationService
         $s=$this->current('non_cadre_seat_breakup_versions'); if(!$s||(int)$s->circular_version_id!==(int)$c->id)return ['ready'=>false,'reason'=>'Finalize/current NC2 — Seat Breakup is required.'];
         $q=$this->current('non_cadre_choice_imports'); if(!$q||(int)$q->circular_version_id!==(int)$c->id)return ['ready'=>false,'reason'=>'Finalize/current NC3 — Allocation Ready Choice is required.'];
         $historicalState=ChoiceOptimizationProcessingState::query()->whereKey(1)->where('status','finalized')->where('is_stale',false)->first(); if(!$historicalState)return ['ready'=>false,'reason'=>'Current finalized Choice Optimization historical authority is required for NC4 historical eligibility screening.'];
-        return ['ready'=>true,'reason'=>null,'gate'=>$g,'circular'=>$c,'seat'=>$s,'choice'=>$q];
+        $historicalSourceIds = ChoiceOptimizationHistoricalSource::query()
+            ->where('included_in_optimization', true)->orderBy('id')->pluck('id')->all();
+        if ($historicalSourceIds !== [] && ChoiceOptimizationHistoricalSource::query()
+            ->whereKey($historicalSourceIds)->where('status', '<>', 'pulled')->exists()) {
+            return ['ready' => false, 'reason' => 'Pull all included Previous BCS sources before starting NC4.'];
+        }
+        if ($historicalSourceIds !== [] && ChoiceOptimizationHistoricalMatch::query()
+            ->whereIn('historical_source_id', $historicalSourceIds)->where('match_status', 'review')
+            ->where('resolution_status', 'pending')->exists()) {
+            return ['ready' => false, 'reason' => 'Resolve pending candidate matches for included Previous BCS sources before starting NC4.'];
+        }
+        return ['historical_source_ids'=>$historicalSourceIds,'ready'=>true,'reason'=>null,'gate'=>$g,'circular'=>$c,'seat'=>$s,'choice'=>$q];
     }
 
     /** Queue NC4.1 quickly; the worker materializes the immutable snapshot. */
@@ -56,7 +75,11 @@ final class NonCadreAllocationService
         if((int)$run->circular_version_id!==(int)$p['circular']->id||(int)$run->seat_breakup_version_id!==(int)$p['seat']->id||(int)$run->choice_import_id!==(int)$p['choice']->id||!hash_equals((string)$run->input_hash,$this->sourceHash($p,$a5))) throw ValidationException::withMessages(['allocation'=>'NC4 upstream authority changed before Input Freeze worker started. Start a new freeze.']);
         $this->markProcessing($runId,'INPUT_FREEZE');
         DB::connection('exam')->table('non_cadre_allocation_input_candidates')->where('allocation_run_id',$runId)->delete();
-        $this->materializeInput($runId,$p,$a5); $hash=$this->inputHash($runId); $population=$this->populationBreakdown($runId);
+        $this->materializeInput($runId,$p,$a5);
+        if (!hash_equals((string) $run->input_hash, $this->sourceHash($this->requirePrerequisites(), $a5))) {
+            throw ValidationException::withMessages(['allocation' => 'NC4 upstream authority changed during Input Freeze. Start a new freeze.']);
+        }
+        $hash=$this->inputHash($runId); $population=$this->populationBreakdown($runId);
         DB::connection('exam')->table('non_cadre_allocation_runs')->where('id',$runId)->update(['status'=>'frozen','phase'=>'INPUT_FREEZE','queue_stage'=>null,'progress_percent'=>100,'freeze_hash'=>$hash,'total_candidates'=>$population['allocation_eligible'],'processing_finished_at'=>now(),'updated_at'=>now()]);
         $this->audit('input_frozen',$runId,null,['freeze_hash'=>$hash,'population_breakdown'=>$population],$actor); return $this->run($runId);
     }
@@ -156,6 +179,9 @@ final class NonCadreAllocationService
         $passed=DB::connection('exam')->table('non_cadre_allocation_validation_checks')->where('allocation_run_id',$runId)->where('status','PASS')->whereIn('check_code',$required)->pluck('check_code')->all();
         $missing=array_values(array_diff($required,$passed));
         if($missing!==[]||DB::connection('exam')->table('non_cadre_allocation_validation_checks')->where('allocation_run_id',$runId)->where('status','FAIL')->exists())throw ValidationException::withMessages(['allocation'=>'NC4 critical validation whitelist is incomplete or contains FAIL: '.implode(', ',$missing)]);
+        if ($this->hasExcludedAllocation($run, 'non_cadre_allocation_phase2_results')) {
+            throw ValidationException::withMessages(['allocation' => 'An allocated candidate is already allocated to a cadre or has a confirmed match in an included Previous BCS source. Start a new Input Freeze.']);
+        }
         return DB::connection('exam')->transaction(function()use($run,$runId,$actor){$p2=DB::connection('exam')->table('non_cadre_allocation_phase2_results')->where('allocation_run_id',$runId)->get(); DB::connection('exam')->table('non_cadre_allocation_results')->where('allocation_run_id',$runId)->delete(); $rows=[]; foreach($p2 as $r)$rows[]=['allocation_run_id'=>$runId,'registration_id'=>$r->registration_id,'reg'=>$r->reg,'common_merit_position'=>$r->common_merit_position,'circular_post_id'=>$r->circular_post_id,'post_code'=>$r->post_code,'choice_position'=>$r->choice_position,'allocation_basis'=>$r->allocation_basis,'decision_status'=>$r->post_code?'FINAL':'UNALLOCATED','decision_reason'=>$r->decision_reason,'requires_special_review'=>false,'created_at'=>now(),'updated_at'=>now()]; if($rows)DB::connection('exam')->table('non_cadre_allocation_results')->insert($rows); $h=$this->resultHash($runId);$a=collect($rows)->whereNotNull('post_code')->count();DB::connection('exam')->table('non_cadre_allocation_runs')->where('id',$runId)->update(['status'=>'finalized','phase'=>'FINALIZED','result_hash'=>$h,'total_allocated'=>$a,'total_unallocated'=>count($rows)-$a,'finalized_by'=>$actor,'finalized_at'=>now(),'updated_at'=>now()]);DB::connection('exam')->table('non_cadre_processing_states')->where('id',1)->update(['allocation_status'=>'finalized','reporting_status'=>'not_started','updated_at'=>now()]);$this->audit('allocation_finalized',$runId,null,['result_hash'=>$h],$actor);return $this->run($runId);});
     }
 
@@ -291,18 +317,74 @@ final class NonCadreAllocationService
         if($rows)foreach(array_chunk($rows,500) as $chunk)DB::connection('exam')->table('non_cadre_allocation_input_candidates')->insert($chunk);
     }
 
+    private function includedHistoricalMatches(): Builder
+    {
+        return ChoiceOptimizationHistoricalMatch::query()
+            ->where('match_status', 'matched')
+            ->whereHas('source', fn (Builder $source) => $source
+                ->where('included_in_optimization', true)->where('status', 'pulled'));
+    }
+
+    public function hasExcludedFinalAllocation(object $run): bool
+    {
+        return $this->hasExcludedAllocation($run, 'non_cadre_allocation_results');
+    }
+
+    private function hasExcludedAllocation(object $run, string $table): bool
+    {
+        $cadreAllocated = AllocationA5CandidateResult::query()
+            ->where('allocation_a5_run_id', $run->cadre_allocation_a5_run_id)
+            ->where('overall_status', 'PASS')->select('registration_id');
+
+        return DB::connection('exam')->table($table)
+            ->where('allocation_run_id', $run->id)->whereNotNull('post_code')
+            ->where(function ($query) use ($cadreAllocated): void {
+                $query->whereIn('registration_id', $cadreAllocated->toBase())
+                    ->orWhereIn('registration_id', $this->includedHistoricalMatches()->select('registration_id')->toBase());
+            })->exists();
+    }
+
     private function historicalExclusions(): Collection
     {
-        $state=ChoiceOptimizationProcessingState::query()->whereKey(1)->where('status','finalized')->where('is_stale',false)->first();
-        if(!$state)return collect();
-        $components=(array)(($state->source_snapshot??[])['optimization_components']??[]);
-        $allowPrevious=(bool)($components['previous_bcs']??false); $allowGoogle=(bool)($components['google_form']??false);
-        if(!$allowPrevious&&!$allowGoogle)return collect();
-        return ChoiceOptimizationConsolidatedHistoricalRecommendation::query()->where('consolidation_status','resolved')->orderBy('previous_bcs_number')->get()->groupBy('registration_id')->map(function($rows)use($allowPrevious,$allowGoogle){
-            $evidence=[];
-            foreach($rows as $row){foreach((array)$row->sources as $source){$type=(string)($source['source']??'');if(($type==='previous_bcs_repository'&&!$allowPrevious)||($type==='google_form'&&!$allowGoogle))continue;$cadre=trim((string)($source['cadre']??$row->cadre??''));$evidence[]=['source'=>$type,'previous_bcs_number'=>(int)$row->previous_bcs_number,'cadre'=>$cadre?:null,'historical_source_id'=>$source['historical_source_id']??null,'source_batch_id'=>$source['source_batch_id']??null];}}
-            return array_values($evidence);
-        })->filter(fn($x)=>$x!==[]);
+        $evidence = [];
+        $matches = $this->includedHistoricalMatches()
+            ->orderBy('previous_bcs_number')->orderBy('historical_source_id')->orderBy('registration_id')->orderBy('id')
+            ->cursor();
+        foreach ($matches as $match) {
+            $cadre = trim((string) $match->previous_cadre);
+            $evidence[(int) $match->registration_id][] = [
+                'source' => 'previous_bcs_repository',
+                'previous_bcs_number' => $match->previous_bcs_number,
+                'cadre' => $cadre === '' ? null : $cadre,
+                'historical_source_id' => (int) $match->historical_source_id,
+                'source_batch_id' => null,
+            ];
+        }
+
+        $state = ChoiceOptimizationProcessingState::query()->whereKey(1)->where('status', 'finalized')
+            ->where('is_stale', false)->first();
+        if (!(bool) ($state?->source_snapshot['optimization_components']['google_form'] ?? false)) {
+            return collect($evidence);
+        }
+
+        $recommendations = ChoiceOptimizationConsolidatedHistoricalRecommendation::query()
+            ->where('consolidation_status', 'resolved')->orderBy('previous_bcs_number')->orderBy('id')->cursor();
+        foreach ($recommendations as $row) {
+            foreach ((array) $row->sources as $source) {
+                if (($source['source'] ?? null) !== 'google_form') {
+                    continue;
+                }
+                $cadre = trim((string) ($source['cadre'] ?? $row->cadre ?? ''));
+                $evidence[(int) $row->registration_id][] = [
+                    'source' => 'google_form',
+                    'previous_bcs_number' => (int) $row->previous_bcs_number,
+                    'cadre' => $cadre === '' ? null : $cadre,
+                    'historical_source_id' => $source['historical_source_id'] ?? null,
+                    'source_batch_id' => $source['source_batch_id'] ?? null,
+                ];
+            }
+        }
+        return collect($evidence);
     }
 
     private function historicalRemark(array $evidence): string
@@ -341,7 +423,21 @@ final class NonCadreAllocationService
     private function stageRun(int $id,array $phases):object{$r=$this->run($id);if($r->is_stale||$r->status==='finalized'||!in_array($r->phase,$phases,true))throw ValidationException::withMessages(['allocation'=>'NC4 stage order/currentness check failed.']);return$r;}
     private function current(string $t):?object{return DB::connection('exam')->table($t)->where('status','finalized')->where('is_stale',false)->orderByDesc('version')->first();}
     private function requirePrerequisites():array{$p=$this->prerequisites();if(!$p['ready'])throw ValidationException::withMessages(['allocation'=>$p['reason']]);return$p;}
-    private function sourceHash(array $p,AllocationA5Run $a5):string{$state=ChoiceOptimizationProcessingState::query()->whereKey(1)->where('status','finalized')->where('is_stale',false)->first();$historical=$state?hash('sha256',json_encode([$state->dataset_hash,$state->source_snapshot],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)):'NO_FINAL_HISTORICAL_AUTHORITY';return hash('sha256',implode('|',[$a5->candidate_result_hash,$p['circular']->dataset_hash,$p['seat']->dataset_hash,$p['choice']->dataset_hash,$historical]));}
+    private function sourceHash(array $p, AllocationA5Run $a5): string
+    {
+        $state = ChoiceOptimizationProcessingState::query()->whereKey(1)->where('status', 'finalized')
+            ->where('is_stale', false)->first();
+        $historical = $state
+            ? hash('sha256', json_encode([$state->dataset_hash, $state->source_snapshot], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
+            : 'NO_FINAL_HISTORICAL_AUTHORITY';
+        $sources = [$a5->candidate_result_hash, $p['circular']->dataset_hash, $p['seat']->dataset_hash, $p['choice']->dataset_hash, $historical];
+
+        if ($p['historical_source_ids'] !== []) {
+            $sources[] = $this->historicalChoice->historicalSnapshotHash($p['historical_source_ids']);
+        }
+
+        return hash('sha256', implode('|', $sources));
+    }
     private function resultHash(int $id):string{return hash('sha256',json_encode(DB::connection('exam')->table('non_cadre_allocation_results')->where('allocation_run_id',$id)->orderBy('common_merit_position')->get()->map(fn($r)=>[$r->registration_id,$r->post_code,$r->choice_position,$r->allocation_basis])->all()));}
     private function audit(string $a,int $id,?array $b,?array $n,?int $actor):void{DB::connection('exam')->table('non_cadre_processing_audits')->insert(['stage'=>'allocation','action'=>$a,'entity_type'=>'allocation','entity_id'=>$id,'before_payload'=>$b?json_encode($b):null,'after_payload'=>$n?json_encode($n):null,'actor_id'=>$actor,'created_at'=>now()]);}
 }

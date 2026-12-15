@@ -31,4 +31,21 @@ final class NonCadreChoiceNc3ContractTest extends TestCase
   self::assertStringContainsString("'reporting_status'=>'stale'",str_replace(' ', '', $service));
   self::assertStringNotContainsString("table('allocation_a5_runs')->update",$service);
  }
+
+ public function test_mixed_dataset_requires_explicit_valid_only_finalization(): void
+ {
+  $service = file_get_contents(app_path('Services/NonCadre/Choice/NonCadreChoiceService.php'));
+  $controller = file_get_contents(app_path('Http/Controllers/NonCadre/Choice/NonCadreChoiceController.php'));
+  $view = file_get_contents(resource_path('views/non-cadre/choice/version.blade.php'));
+  $allocation = file_get_contents(app_path('Services/NonCadre/Allocation/NonCadreAllocationService.php'));
+
+  self::assertStringContainsString("name=\"confirm_exclusion\"", $view);
+  self::assertStringContainsString("Finalize Valid Rows Only", $view);
+  self::assertStringContainsString("['confirm_exclusion' => ['accepted']]", $controller);
+  self::assertStringContainsString("? 'needs_review' : 'validated'", $service);
+  self::assertStringContainsString('if ($accepted === 0)', $service);
+  self::assertStringContainsString("'excluded_invalid_rows' =>", $service);
+  self::assertStringContainsString("where('validation_status','valid')->orderBy('reg')", $service);
+  self::assertStringContainsString("where('i.validation_status','valid')", $allocation);
+ }
 }

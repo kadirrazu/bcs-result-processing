@@ -3,6 +3,7 @@
 namespace App\Services\NonCadre\Reporting;
 
 use App\Models\TabulationResult;
+use App\Services\NonCadre\Allocation\NonCadreAllocationService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 final class NonCadreReportingService
 {
+    public function __construct(private readonly NonCadreAllocationService $allocation) {}
+
     public function gate(): array
     {
         $run = DB::connection('exam')->table('non_cadre_allocation_runs')
@@ -19,6 +22,9 @@ final class NonCadreReportingService
         if (! filled($run->result_hash)) return ['ready'=>false,'reason'=>'The finalized NC4 run has no result integrity hash.','run'=>$run];
         $hash = $this->resultHash((int)$run->id);
         if (! hash_equals((string)$run->result_hash, $hash)) return ['ready'=>false,'reason'=>'NC4 finalized result evidence changed. Reporting is blocked until Allocation is revalidated/finalized.','run'=>$run];
+        if ($this->allocation->hasExcludedFinalAllocation($run)) {
+            return ['ready' => false, 'reason' => 'NC4 contains an allocation for a candidate excluded by current Cadre or Previous BCS evidence. Start a new NC4 Input Freeze before reporting.', 'run' => $run];
+        }
         return ['ready'=>true,'reason'=>null,'run'=>$run];
     }
 
@@ -175,6 +181,7 @@ final class NonCadreReportingService
 
         $choice = DB::connection('exam')->table('non_cadre_choice_items')
             ->where('choice_import_id', $run->choice_import_id)
+            ->where('validation_status', 'valid')
             ->where('registration_id', $input->registration_id)->first();
         $allocation = DB::connection('exam')->table('non_cadre_allocation_results as a')
             ->leftJoin('non_cadre_circular_posts as p', 'p.id', '=', 'a.circular_post_id')

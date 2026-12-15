@@ -20,6 +20,21 @@ final class NonCadreChoiceController extends Controller
     public function progress(int$version):JsonResponse{$r=DB::connection('exam')->table('non_cadre_choice_imports')->find($version);abort_if(!$r,404);return response()->json(['id'=>$r->id,'version'=>$r->version,'status'=>$r->status,'total_rows'=>(int)$r->total_rows,'processed_rows'=>(int)($r->processed_rows??0),'valid_rows'=>(int)$r->valid_rows,'invalid_rows'=>(int)$r->invalid_rows,'progress_percent'=>(int)($r->progress_percent??0),'failure_message'=>$r->failure_message??null]);}
     public function version(int$version,Request$request,NonCadreChoiceService$service):View{$record=DB::connection('exam')->table('non_cadre_choice_imports')->find($version);abort_if(!$record,404);$search=trim((string)$request->query('search',''));$filter=(string)$request->query('filter','all');$items=$service->paginatedItems($version,$search,$filter);$summary=$service->summary($version);$postMap=$service->postMap((int)$record->circular_version_id);return view('non-cadre.choice.version',compact('record','items','summary','postMap','search','filter'));}
     public function showItem(int$item,NonCadreChoiceService$service):View{return view('non-cadre.choice.show',$service->itemDetails($item));}
-    public function finalize(int$version,Request$request,NonCadreChoiceService$service):RedirectResponse{$v=$service->finalize($version,$request->user()?->id);return back()->with('success',"NC3 Choice dataset v{$v->version} finalized.");}
+    public function finalize(int $version, Request $request, NonCadreChoiceService $service): RedirectResponse
+    {
+        $data = $request->validate(['valid_only' => ['sometimes', 'boolean']]);
+        $validOnly = (bool) ($data['valid_only'] ?? false);
+        if ($validOnly) {
+            $request->validate(['confirm_exclusion' => ['accepted']]);
+        }
+        $dataset = $service->finalize($version, $request->user()?->id, $validOnly);
+
+        $message = "NC3 Choice dataset v{$dataset->version} finalized.";
+        if ($validOnly) {
+            $message .= " {$dataset->valid_rows} valid rows accepted and {$dataset->invalid_rows} invalid rows excluded.";
+        }
+
+        return back()->with('success', $message);
+    }
     public function toggle(int$item,string$code,Request$request,NonCadreChoiceService$service):RedirectResponse{$data=$request->validate(['action'=>['required','in:exclude,restore'],'reason'=>['required','string','min:3','max:2000']]);$service->toggleChoice($item,$code,$data['action'],$data['reason'],$request->user()?->id);return back()->with('success',$data['action']==='exclude'?"Choice {$code} excluded.":"Choice {$code} restored.");}
 }

@@ -113,16 +113,97 @@ final class NonCadreChoiceService
         } catch(Throwable $e){DB::connection('exam')->table('non_cadre_choice_imports')->where('id',$importId)->update(['status'=>'failed','failure_message'=>mb_substr($e->getMessage(),0,65000),'finished_at'=>now(),'updated_at'=>now()]);throw $e;}
     }
 
-    public function finalize(int $importId, ?int $actorId): object
+    public function finalize(int $importId, ?int $actorId, bool $validOnly = false): object
     {
-        $this->readiness->requireReady();$circular=$this->effectiveCircular();$this->effectiveSeatBreakup();
-        return DB::connection('exam')->transaction(function()use($importId,$actorId,$circular){$import=DB::connection('exam')->table('non_cadre_choice_imports')->lockForUpdate()->find($importId);if(!$import)abort(404);if((int)$import->circular_version_id!==(int)$circular->id)throw ValidationException::withMessages(['choice'=>'Choice import is not bound to the current finalized Non-Cadre Circular. Re-import choices.']);if((int)$import->invalid_rows>0||!in_array((string)$import->status,['validated','finalized'],true))throw ValidationException::withMessages(['choice'=>'Resolve/re-upload invalid choice rows before finalization.']);$hash=$this->hashItems($importId);DB::connection('exam')->table('non_cadre_choice_imports')->where('id','<>',$importId)->where('status','finalized')->update(['status'=>'outdated','is_stale'=>true,'stale_reason'=>'A newer Non-Cadre Choice dataset was finalized.','staled_at'=>now(),'updated_at'=>now()]);DB::connection('exam')->table('non_cadre_choice_imports')->where('id',$importId)->update(['status'=>'finalized','dataset_hash'=>$hash,'is_stale'=>false,'stale_reason'=>null,'staled_at'=>null,'finalized_by'=>$actorId,'finalized_at'=>now(),'updated_at'=>now()]);$reason='NC3 Choice dataset changed/finalized. Re-run NC4 Allocation before NC5 Reporting.';DB::connection('exam')->table('non_cadre_allocation_runs')->where('is_stale',false)->update(['is_stale'=>true,'stale_reason'=>$reason,'staled_at'=>now(),'updated_at'=>now()]);DB::connection('exam')->table('non_cadre_processing_states')->where('id',1)->update(['choice_status'=>'finalized','allocation_status'=>'stale','reporting_status'=>'stale','updated_at'=>now()]);$this->audit('dataset_finalized',$importId,['status'=>$import->status],['status'=>'finalized','dataset_hash'=>$hash],$actorId);return DB::connection('exam')->table('non_cadre_choice_imports')->find($importId);});
+        $this->readiness->requireReady();
+        $circular = $this->effectiveCircular();
+        $this->effectiveSeatBreakup();
+
+        $exam = DB::connection('exam');
+        return $exam->transaction(function () use ($exam, $importId, $actorId, $circular, $validOnly): object {
+            // Serialize finalization across choice versions for the same examination.
+            $exam->table('non_cadre_processing_states')->where('id', 1)->lockForUpdate()->first();
+            $imports = $exam->table('non_cadre_choice_imports');
+            $import = (clone $imports)->lockForUpdate()->find($importId);
+            abort_if(!$import, 404);
+
+            if ((int) $import->circular_version_id !== (int) $circular->id || $import->is_stale) {
+                throw ValidationException::withMessages(['choice' => 'The choice import is out of date. Re-import using the current finalized Non-Cadre Circular.']);
+            }
+
+            if ($import->status === 'finalized') {
+                return $import;
+            }
+
+            $expectedStatus = $validOnly ? 'needs_review' : 'validated';
+            if ($import->status !== $expectedStatus) {
+                throw ValidationException::withMessages(['choice' => 'This dataset is not ready for the selected finalization action.']);
+            }
+
+            $counts = $exam->table('non_cadre_choice_items')
+                ->where('choice_import_id', $importId)
+                ->selectRaw('validation_status, COUNT(*) AS row_count')
+                ->groupBy('validation_status')
+                ->pluck('row_count', 'validation_status');
+            $accepted = (int) ($counts['valid'] ?? 0);
+            $excluded = (int) ($counts['invalid'] ?? 0);
+
+            if ($accepted === 0) {
+                throw ValidationException::withMessages(['choice' => 'At least one valid candidate row is required to finalize the dataset.']);
+            }
+            if ($accepted !== (int) $import->valid_rows || $excluded !== (int) $import->invalid_rows
+                || $accepted + $excluded !== (int) $import->total_rows
+                || ($validOnly ? $excluded === 0 : $excluded > 0)) {
+                throw ValidationException::withMessages(['choice' => 'The validation counts do not match this action. Re-import and review the dataset.']);
+            }
+
+            $hash = $this->hashItems($importId);
+            $now = now();
+            (clone $imports)->where('id', '<>', $importId)->where('status', 'finalized')->update([
+                'status' => 'outdated',
+                'is_stale' => true,
+                'stale_reason' => 'A newer Non-Cadre Choice dataset was finalized.',
+                'staled_at' => $now,
+                'updated_at' => $now,
+            ]);
+            (clone $imports)->where('id', $importId)->update([
+                'status' => 'finalized',
+                'dataset_hash' => $hash,
+                'is_stale' => false,
+                'stale_reason' => null,
+                'staled_at' => null,
+                'finalized_by' => $actorId,
+                'finalized_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $exam->table('non_cadre_allocation_runs')->where('is_stale', false)->update([
+                'is_stale' => true,
+                'stale_reason' => 'NC3 Choice dataset changed/finalized. Re-run NC4 Allocation before NC5 Reporting.',
+                'staled_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $exam->table('non_cadre_processing_states')->where('id', 1)->update([
+                'choice_status' => 'finalized',
+                'allocation_status' => 'stale',
+                'reporting_status' => 'stale',
+                'updated_at' => $now,
+            ]);
+            $this->audit('dataset_finalized', $importId, ['status' => $import->status], [
+                'status' => 'finalized',
+                'dataset_hash' => $hash,
+                'valid_only' => $validOnly,
+                'accepted_rows' => $accepted,
+                'excluded_invalid_rows' => $excluded,
+            ], $actorId);
+
+            return (clone $imports)->find($importId);
+        });
     }
 
     public function toggleChoice(int $itemId,string $postCode,string $action,string $reason,?int $actorId):void
     {
         if(!in_array($action,['exclude','restore'],true))abort(422);if(trim($reason)==='')throw ValidationException::withMessages(['reason'=>'A mandatory operator reason is required.']);
-        DB::connection('exam')->transaction(function()use($itemId,$postCode,$action,$reason,$actorId){$item=DB::connection('exam')->table('non_cadre_choice_items')->lockForUpdate()->find($itemId);if(!$item)abort(404);$import=DB::connection('exam')->table('non_cadre_choice_imports')->find($item->choice_import_id);if(!$import||$import->status!=='finalized'||$import->is_stale)throw ValidationException::withMessages(['choice'=>'Manual adjustment is allowed only on the current finalized NC3 dataset.']);$validated=$this->jsonList($item->validated_choices);if(!in_array($postCode,$validated,true))throw ValidationException::withMessages(['choice'=>'Only a validated existing choice may be excluded/restored.']);$before=$this->jsonList($item->effective_choices);$after=$before;if($action==='exclude')$after=array_values(array_filter($before,fn($c)=>$c!==$postCode));else{$after=array_values(array_filter($validated,fn($c)=>in_array($c,$before,true)||$c===$postCode));}$after=array_values(array_filter($validated,fn($c)=>in_array($c,$after,true)));if($after===$before)return;DB::connection('exam')->table('non_cadre_choice_adjustments')->insert(['choice_item_id'=>$itemId,'before_choices'=>json_encode($before),'after_choices'=>json_encode($after),'reason'=>trim($reason),'actor_id'=>$actorId,'created_at'=>now()]);DB::connection('exam')->table('non_cadre_choice_items')->where('id',$itemId)->update(['effective_choices'=>json_encode($after),'updated_at'=>now()]);$hash=$this->hashItems((int)$import->id);DB::connection('exam')->table('non_cadre_choice_imports')->where('id',$import->id)->update(['dataset_hash'=>$hash,'updated_at'=>now()]);$stale='NC3 effective choice was manually adjusted. Re-run NC4 Allocation.';DB::connection('exam')->table('non_cadre_allocation_runs')->where('is_stale',false)->update(['is_stale'=>true,'stale_reason'=>$stale,'staled_at'=>now(),'updated_at'=>now()]);DB::connection('exam')->table('non_cadre_processing_states')->where('id',1)->update(['allocation_status'=>'stale','reporting_status'=>'stale','updated_at'=>now()]);$this->audit(strtoupper($action),$itemId,['choices'=>$before],['choices'=>$after,'post_code'=>$postCode,'reason'=>trim($reason)],$actorId);});
+        DB::connection('exam')->transaction(function()use($itemId,$postCode,$action,$reason,$actorId){$item=DB::connection('exam')->table('non_cadre_choice_items')->lockForUpdate()->find($itemId);if(!$item)abort(404);if($item->validation_status!=='valid')throw ValidationException::withMessages(['choice'=>'Only valid candidate rows can be manually adjusted.']);$import=DB::connection('exam')->table('non_cadre_choice_imports')->find($item->choice_import_id);if(!$import||$import->status!=='finalized'||$import->is_stale)throw ValidationException::withMessages(['choice'=>'Manual adjustment is allowed only on the current finalized NC3 dataset.']);$validated=$this->jsonList($item->validated_choices);if(!in_array($postCode,$validated,true))throw ValidationException::withMessages(['choice'=>'Only a validated existing choice may be excluded/restored.']);$before=$this->jsonList($item->effective_choices);$after=$before;if($action==='exclude')$after=array_values(array_filter($before,fn($c)=>$c!==$postCode));else{$after=array_values(array_filter($validated,fn($c)=>in_array($c,$before,true)||$c===$postCode));}$after=array_values(array_filter($validated,fn($c)=>in_array($c,$after,true)));if($after===$before)return;DB::connection('exam')->table('non_cadre_choice_adjustments')->insert(['choice_item_id'=>$itemId,'before_choices'=>json_encode($before),'after_choices'=>json_encode($after),'reason'=>trim($reason),'actor_id'=>$actorId,'created_at'=>now()]);DB::connection('exam')->table('non_cadre_choice_items')->where('id',$itemId)->update(['effective_choices'=>json_encode($after),'updated_at'=>now()]);$hash=$this->hashItems((int)$import->id);DB::connection('exam')->table('non_cadre_choice_imports')->where('id',$import->id)->update(['dataset_hash'=>$hash,'updated_at'=>now()]);$stale='NC3 effective choice was manually adjusted. Re-run NC4 Allocation.';DB::connection('exam')->table('non_cadre_allocation_runs')->where('is_stale',false)->update(['is_stale'=>true,'stale_reason'=>$stale,'staled_at'=>now(),'updated_at'=>now()]);DB::connection('exam')->table('non_cadre_processing_states')->where('id',1)->update(['allocation_status'=>'stale','reporting_status'=>'stale','updated_at'=>now()]);$this->audit(strtoupper($action),$itemId,['choices'=>$before],['choices'=>$after,'post_code'=>$postCode,'reason'=>trim($reason)],$actorId);});
     }
 
     public function paginatedItems(int $importId,string $search='',string $filter='all'):LengthAwarePaginator
@@ -150,7 +231,7 @@ final class NonCadreChoiceService
 
     private function effectiveCircular():object{$v=DB::connection('exam')->table('non_cadre_circular_versions')->where('status','finalized')->where('is_stale',false)->latest('version')->first();if(!$v)throw ValidationException::withMessages(['choice'=>'Finalize a current NC1 Circular first.']);return$v;}
     private function effectiveSeatBreakup():object{$v=DB::connection('exam')->table('non_cadre_seat_breakup_versions')->where('status','finalized')->where('is_stale',false)->latest('version')->first();if(!$v)throw ValidationException::withMessages(['choice'=>'Finalize a current NC2 Seat Breakup first.']);return$v;}
-    private function hashItems(int$id):string{$rows=DB::connection('exam')->table('non_cadre_choice_items')->where('choice_import_id',$id)->orderBy('reg')->get()->map(fn($r)=>[(string)$r->user_id,(string)$r->reg,$this->jsonList($r->original_choices),$this->jsonList($r->validated_choices),$this->jsonList($r->effective_choices),(string)$r->validation_status])->all();return hash('sha256',json_encode($rows,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));}
+    private function hashItems(int$id):string{$rows=DB::connection('exam')->table('non_cadre_choice_items')->where('choice_import_id',$id)->where('validation_status','valid')->orderBy('reg')->get()->map(fn($r)=>[(string)$r->user_id,(string)$r->reg,$this->jsonList($r->original_choices),$this->jsonList($r->validated_choices),$this->jsonList($r->effective_choices),(string)$r->validation_status])->all();return hash('sha256',json_encode($rows,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));}
     /** @return list<string> */private function jsonList(mixed$v):array{$v=is_array($v)?$v:json_decode((string)$v,true);return array_values(array_map('strval',is_array($v)?$v:[]));}
     private function audit(string$action,int$id,?array$before,?array$after,?int$actor):void{DB::connection('exam')->table('non_cadre_processing_audits')->insert(['stage'=>'choice','action'=>$action,'entity_type'=>'choice','entity_id'=>$id,'before_payload'=>$before?json_encode($before):null,'after_payload'=>$after?json_encode($after):null,'actor_id'=>$actor,'created_at'=>now()]);}
 }
