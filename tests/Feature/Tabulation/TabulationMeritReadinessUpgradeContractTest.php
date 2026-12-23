@@ -18,7 +18,7 @@ final class TabulationMeritReadinessUpgradeContractTest extends TestCase
         $this->assertStringContainsString("'birth_date'", $migration);
         $this->assertStringContainsString("'dataset_hash'", $migration);
 
-        $this->assertStringContainsString("'r.cadre_category','r.birth_date'", $generation);
+        $this->assertStringContainsString("'r.cadre_category', 'r.birth_date'", $generation);
         $this->assertStringContainsString("'MERIT_TIE_BREAK_BIRTH_DATE_MISSING'", $generation);
         $this->assertStringContainsString('TabulationDatasetHasher $datasetHasher', $generation);
         $this->assertStringContainsString("'dataset_hash'=>\$datasetHash", $generation);

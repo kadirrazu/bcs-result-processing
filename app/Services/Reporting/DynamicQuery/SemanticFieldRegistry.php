@@ -6,7 +6,9 @@ use Illuminate\Validation\ValidationException;
 
 final class SemanticFieldRegistry
 {
-    public function __construct(private readonly SemanticLookupRegistry $lookups) {}
+    public function __construct(private readonly SemanticLookupRegistry $lookups)
+    {
+    }
     /** @return array<string,array<string,mixed>> */
     public function all(): array
     {

@@ -21,7 +21,8 @@ final class BachelorSubjectController extends Controller
         private readonly ListBachelorSubjectsQuery $list,
         private readonly CreateBachelorSubjectAction $createAction,
         private readonly UpdateBachelorSubjectAction $updateAction,
-    ) {}
+    ) {
+    }
 
     public function index(Request $request): View
     {

@@ -11,7 +11,9 @@ final class ChoiceEffectiveSourceResolver
     /** @var array<int,ChoiceValidationManualCorrection|null> */
     private array $correctionCache = [];
 
-    public function __construct(private readonly ChoiceColumnResolver $columns) {}
+    public function __construct(private readonly ChoiceColumnResolver $columns)
+    {
+    }
 
     /**
      * Preload the newest correction overlay for one processing chunk.

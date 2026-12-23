@@ -183,7 +183,7 @@ final class AllocationSettingsService
                 AllocationA4Run::query()->where('status', 'a4_complete')->where('is_stale', false)->update([
                     'is_stale' => true, 'stale_reason' => $reason, 'staled_at' => now(), 'updated_at' => now(),
                 ]);
-                AllocationA5Run::query()->whereIn('status', ['validated_ok','validated_failed','finalized'])->where('is_stale', false)->update([
+                AllocationA5Run::query()->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])->where('is_stale', false)->update([
                     'is_stale' => true, 'stale_reason' => $reason, 'staled_at' => now(), 'updated_at' => now(),
                 ]);
             }

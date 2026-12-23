@@ -13,7 +13,8 @@ final class ChoiceValidationCircularStaleService
     public function __construct(
         private readonly CircularFinalizedDatasetService $circular,
         private readonly DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     public function synchronize(?int $actorId = null): ChoiceValidationProcessingState
     {

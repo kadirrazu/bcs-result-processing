@@ -33,6 +33,7 @@ final class ResearchStatisticsController extends Controller
     {
         $definition = $statistics->report($report);
         $generated = $pdf->generate($definition, (string) $context->current()->name, $this->genderNames());
+
         return response($generated['content'], 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$generated['filename'].'"',
@@ -44,6 +45,7 @@ final class ResearchStatisticsController extends Controller
     {
         $names = \App\Models\Gender::query()->orderBy('code')->pluck('name')->map(fn ($v) => (string) $v)->values()->all();
         $names[] = 'Unknown / Unmapped Gender';
+
         return array_values(array_unique($names));
     }
 }

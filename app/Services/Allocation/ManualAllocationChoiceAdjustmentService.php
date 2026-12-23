@@ -17,7 +17,8 @@ final class ManualAllocationChoiceAdjustmentService
     public function __construct(
         private readonly FinalAllocationReadyChoiceService $finalChoices,
         private readonly AllocationRunStaleService $runStale,
-    ) {}
+    ) {
+    }
 
     public function exclude(int $registrationId, int $choiceCode, string $reason, ?int $actorId): void
     {
@@ -57,7 +58,7 @@ final class ManualAllocationChoiceAdjustmentService
 
             $state = AllocationProcessingState::query()->whereKey(1)->lockForUpdate()->first();
             $freezeId = (int) data_get($state?->source_snapshot, 'input_freeze_id', 0);
-            if ($freezeId > 0) AllocationInputFreeze::query()->whereKey($freezeId)->where('status','frozen')->update(['status'=>'stale','updated_at'=>now()]);
+            if ($freezeId > 0) AllocationInputFreeze::query()->whereKey($freezeId)->where('status', 'frozen')->update(['status'=>'stale', 'updated_at'=>now()]);
             if ($state) {
                 $state->forceFill([
                     'status'=>'stale',

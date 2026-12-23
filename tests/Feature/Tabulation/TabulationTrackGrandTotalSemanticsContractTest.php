@@ -23,8 +23,8 @@ final class TabulationTrackGrandTotalSemanticsContractTest extends TestCase
     public function generation_only_builds_grand_totals_for_surviving_tracks(): void
     {
         $source = file_get_contents(app_path('Services/Tabulation/TabulationGenerationService.php'));
-        $this->assertStringContainsString("in_array(\$track,['GG','GN','GT'],true)", $source);
-        $this->assertStringContainsString("in_array(\$track,['TT','T','GT'],true)", $source);
+        $this->assertStringContainsString("in_array(\$track, ['GG', 'GN', 'GT'], true)", $source);
+        $this->assertStringContainsString("in_array(\$track, ['TT', 'T', 'GT'], true)", $source);
         $this->assertStringContainsString("\$generalTrackSurvives&&\$generalPf==='PASS'", $source);
         $this->assertStringContainsString("\$technicalTrackSurvives&&\$technicalPf==='PASS'", $source);
     }

@@ -23,7 +23,7 @@ final class TechnicalMeritPopulationAllocationReportsContractTest extends TestCa
         self::assertStringContainsString("'technical', 'technical-only' => \$merit->technical_merit_position", $service);
         self::assertStringContainsString("'technical', 'technical-only' => ['TECHNICAL MERIT', 'POSITION']", $service);
 
-        self::assertStringContainsString("['common','general','technical','technical-only','quota']", $routes);
+        self::assertStringContainsString("['common', 'general', 'technical', 'technical-only', 'quota']", $routes);
         self::assertStringContainsString("['common', 'general', 'technical', 'technical-only', 'quota']", $controller);
         self::assertStringContainsString("['type'=>'technical']", $landing);
         self::assertSame(2, substr_count($landing, 'Technical Cadre Candidate Allocation Report (TT + T + GT)'));

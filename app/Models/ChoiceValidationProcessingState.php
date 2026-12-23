@@ -1,5 +1,7 @@
 <?php
+
 namespace App\Models;
+
 final class ChoiceValidationProcessingState extends ExaminationModel
 {
     protected $guarded = [];

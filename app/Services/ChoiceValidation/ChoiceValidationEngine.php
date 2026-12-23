@@ -46,7 +46,9 @@ final class ChoiceValidationEngine
         }
 
         foreach ($this->subRowsByParentCode as &$rows) {
-            usort($rows, static fn (CircularEntry $a, CircularEntry $b): int =>
+            usort(
+                $rows,
+                static fn (CircularEntry $a, CircularEntry $b): int =>
                 [($a->sub_serial ?? PHP_INT_MAX), $a->id] <=> [($b->sub_serial ?? PHP_INT_MAX), $b->id]
             );
         }

@@ -17,7 +17,8 @@ final class MeritRollbackService
         private readonly MeritAuditService $audit,
         private readonly MeritSourceSnapshotComparator $snapshots,
         private readonly MeritDatasetHasher $hasher,
-    ) {}
+    ) {
+    }
 
     public function rollback(
         MeritFinalizationRun $target,

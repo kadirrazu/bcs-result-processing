@@ -12,7 +12,8 @@ final class PreviousBcsRepositoryAuthorityService
     public function __construct(
         private readonly PreviousBcsRepositoryValidationService $validation,
         private readonly PreviousBcsRepositoryAuditService $audit,
-    ) {}
+    ) {
+    }
 
     public function makeEffective(int $datasetId, int $actorId): PreviousBcsRepositoryDataset
     {

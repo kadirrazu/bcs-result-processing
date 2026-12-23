@@ -379,6 +379,7 @@ final class RegistrationImportService
         $stream = $zip->getStream('xl/worksheets/sheet1.xml');
         if ($stream === false) {
             $zip->close();
+
             return 0;
         }
 

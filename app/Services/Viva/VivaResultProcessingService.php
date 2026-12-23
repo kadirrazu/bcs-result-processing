@@ -16,7 +16,8 @@ final class VivaResultProcessingService
     public function __construct(
         private readonly VivaRuleConfig $rules,
         private readonly ChoiceValidationVivaStaleService $choiceValidationStale,
-    ) {}
+    ) {
+    }
 
     public function process(int $runId, int $actorId): VivaProcessingRun
     {

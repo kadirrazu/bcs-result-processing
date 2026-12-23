@@ -64,12 +64,14 @@ final class WrittenMarkInterpreter
         if (str_ends_with($value, '.0') && preg_match('/^\d+\.0$/', $value) === 1) {
             $value = substr($value, 0, -2);
         }
+
         return $value;
     }
 
     private function format(float $value): string
     {
         $formatted = number_format($value, 2, '.', '');
+
         return rtrim(rtrim($formatted, '0'), '.');
     }
 }

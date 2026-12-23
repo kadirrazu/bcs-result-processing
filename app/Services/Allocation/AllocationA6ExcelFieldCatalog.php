@@ -15,41 +15,41 @@ final class AllocationA6ExcelFieldCatalog
     {
         return [
             'registration' => ['label' => 'Registration', 'fields' => [
-                'registration.reg'=>'Reg','registration.user_id'=>'User ID','registration.name'=>'Name',
-                'registration.father_name'=>'Father Name','registration.mother_name'=>'Mother Name','registration.dob'=>'DOB',
-                'registration.sex_code'=>'Sex Code','registration.district_code'=>'District Code','registration.cadre_category'=>'Cadre Category',
-                'registration.bachelor_subject'=>'Bachelor Subject','registration.prs'=>'PRS','registration.cff'=>'CFF',
-                'registration.em'=>'EM','registration.phc'=>'PHC',
+                'registration.reg'=>'Reg', 'registration.user_id'=>'User ID', 'registration.name'=>'Name',
+                'registration.father_name'=>'Father Name', 'registration.mother_name'=>'Mother Name', 'registration.dob'=>'DOB',
+                'registration.sex_code'=>'Sex Code', 'registration.district_code'=>'District Code', 'registration.cadre_category'=>'Cadre Category',
+                'registration.bachelor_subject'=>'Bachelor Subject', 'registration.prs'=>'PRS', 'registration.cff'=>'CFF',
+                'registration.em'=>'EM', 'registration.phc'=>'PHC',
             ]],
             'preliminary' => ['label' => 'Preliminary', 'fields' => [
-                'preliminary.mark'=>'Preliminary Mark','preliminary.result'=>'Preliminary Result',
+                'preliminary.mark'=>'Preliminary Mark', 'preliminary.result'=>'Preliminary Result',
             ]],
             'written' => ['label' => 'Written', 'fields' => [
-                'written.track'=>'Written Qualified Track','written.general_total'=>'General Written','written.technical_total'=>'Technical Written',
-                'written.general_result'=>'General Written Result','written.technical_result'=>'Technical Written Result',
+                'written.track'=>'Written Qualified Track', 'written.general_total'=>'General Written', 'written.technical_total'=>'Technical Written',
+                'written.general_result'=>'General Written Result', 'written.technical_result'=>'Technical Written Result',
             ]],
             'viva' => ['label' => 'Viva', 'fields' => [
-                'viva.mark'=>'Viva Mark','viva.result'=>'Viva Result',
+                'viva.mark'=>'Viva Mark', 'viva.result'=>'Viva Result',
             ]],
             'tabulation' => ['label' => 'Tabulation', 'fields' => [
-                'tabulation.general_grand_total'=>'General Grand Total','tabulation.technical_grand_total'=>'Technical Grand Total',
-                'tabulation.general_merit_eligible'=>'General Merit Eligible','tabulation.technical_merit_eligible'=>'Technical Merit Eligible',
+                'tabulation.general_grand_total'=>'General Grand Total', 'tabulation.technical_grand_total'=>'Technical Grand Total',
+                'tabulation.general_merit_eligible'=>'General Merit Eligible', 'tabulation.technical_merit_eligible'=>'Technical Merit Eligible',
             ]],
             'choice' => ['label' => 'Choice', 'fields' => [
-                'choice.registration'=>'Registration Choices','choice.validated'=>'Validated Choices','choice.omr'=>'OMR Choices','choice.effective'=>'Effective Allocation-ready Choices',
+                'choice.registration'=>'Registration Choices', 'choice.validated'=>'Validated Choices', 'choice.omr'=>'OMR Choices', 'choice.effective'=>'Effective Allocation-ready Choices',
             ]],
             'merit' => ['label' => 'Merit', 'fields' => [
-                'merit.common'=>'Common Merit Position','merit.general'=>'General Merit Position','merit.technical'=>'Technical Merit Position',
+                'merit.common'=>'Common Merit Position', 'merit.general'=>'General Merit Position', 'merit.technical'=>'Technical Merit Position',
                 'merit.all_merit_tech'=>'all_merit_tech',
             ]],
             'allocation' => ['label' => 'Allocation', 'fields' => [
-                'allocation.cadre'=>'Allocated Cadre Code','allocation.status'=>'Allocation Status','allocation.withheld'=>'Withheld',
-                'allocation.withheld_reason'=>'Withheld Reason','allocation.cancelled'=>'Cancelled','allocation.cancelled_reason'=>'Cancelled Reason',
-                'allocation.basis'=>'Allocation Basis','allocation.choice_position'=>'Choice Position',
-                'allocation.movement'=>'Movement','allocation.merit_position'=>'Cadre Merit Position',
+                'allocation.cadre'=>'Allocated Cadre Code', 'allocation.status'=>'Allocation Status', 'allocation.withheld'=>'Withheld',
+                'allocation.withheld_reason'=>'Withheld Reason', 'allocation.cancelled'=>'Cancelled', 'allocation.cancelled_reason'=>'Cancelled Reason',
+                'allocation.basis'=>'Allocation Basis', 'allocation.choice_position'=>'Choice Position',
+                'allocation.movement'=>'Movement', 'allocation.merit_position'=>'Cadre Merit Position',
             ]],
             'a5' => ['label' => 'A5 Validity', 'fields' => [
-                'a5.bachelor'=>'A5 Bachelor','a5.prs'=>'A5 PRS','a5.technical'=>'A5 Technical','a5.quota'=>'A5 Quota','a5.overall'=>'A5 Overall',
+                'a5.bachelor'=>'A5 Bachelor', 'a5.prs'=>'A5 PRS', 'a5.technical'=>'A5 Technical', 'a5.quota'=>'A5 Quota', 'a5.overall'=>'A5 Overall',
             ]],
         ];
     }
@@ -75,6 +75,7 @@ final class AllocationA6ExcelFieldCatalog
         foreach ($this->groups() as $group) {
             $fields += $group['fields'];
         }
+
         return $fields + $this->companionFields();
     }
 
@@ -85,6 +86,7 @@ final class AllocationA6ExcelFieldCatalog
         foreach ($this->groups() as $group) {
             array_push($keys, ...array_keys($group['fields']));
         }
+
         return $this->expandSelection($keys);
     }
 
@@ -100,6 +102,7 @@ final class AllocationA6ExcelFieldCatalog
         if ($invalid !== []) {
             throw ValidationException::withMessages(['fields' => 'One or more selected Excel fields are not supported.']);
         }
+
         return $this->expandSelection($clean);
     }
 
@@ -123,6 +126,7 @@ final class AllocationA6ExcelFieldCatalog
                 $expanded[] = $companion;
             }
         }
+
         return array_values(array_unique($expanded));
     }
 }

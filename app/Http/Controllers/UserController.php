@@ -25,7 +25,8 @@ final class UserController extends Controller
         private readonly GetAssignableDesignationsQuery $assignableDesignations,
         private readonly CreateUserAction $createUser,
         private readonly UpdateUserAction $updateUser,
-    ) {}
+    ) {
+    }
 
     /**
      * Display the paginated user directory.

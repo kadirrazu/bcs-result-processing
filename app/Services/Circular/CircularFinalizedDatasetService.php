@@ -11,7 +11,9 @@ use Illuminate\Validation\ValidationException;
 
 final class CircularFinalizedDatasetService
 {
-    public function __construct(private readonly CircularDatasetHasher $hasher) {}
+    public function __construct(private readonly CircularDatasetHasher $hasher)
+    {
+    }
 
     public function state(): CircularProcessingState
     {

@@ -19,7 +19,8 @@ final readonly class ExaminationData
         public ExaminationStatus $status,
         public bool $isEnabled,
         public bool $isCompleted,
-    ) {}
+    ) {
+    }
 
     /** @param array<string, mixed> $validated */
     public static function fromValidated(array $validated, bool $isEnabled, bool $isCompleted): self

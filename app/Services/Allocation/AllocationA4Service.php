@@ -33,7 +33,9 @@ use RuntimeException;
  */
 final class AllocationA4Service
 {
-    public function __construct(private readonly AllocationInputFreezeService $inputFreeze) {}
+    public function __construct(private readonly AllocationInputFreezeService $inputFreeze)
+    {
+    }
 
     public function process(AllocationA4Run $a4Run, ?callable $progress = null): AllocationA4Run
     {
@@ -106,6 +108,7 @@ final class AllocationA4Service
                         ? json_encode($row['context'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
                         : null;
                     $row['created_at'] = $now;
+
                     return $row;
                 }, $chunk);
                 AllocationA4MovementEvent::query()->insert($rows);
@@ -201,11 +204,11 @@ final class AllocationA4Service
         $a3Ledgers = $phase1->seatLedgers()->orderBy('circular_entry_id')->get();
 
         $resultsHash = $this->hashRows($a3Results->map(fn ($r) => $r->toArray())->all(), [
-            'registration_id','cadre_code','choice_position','merit_position','merit_source','allocation_basis','movement_type','decision_status',
+            'registration_id', 'cadre_code', 'choice_position', 'merit_position', 'merit_source', 'allocation_basis', 'movement_type', 'decision_status',
         ]);
         $ledgersHash = $this->hashRows($a3Ledgers->map(fn ($r) => $r->toArray())->all(), [
-            'circular_entry_id','cadre_code','total_capacity','mq_capacity','cff_capacity','em_capacity','phc_capacity',
-            'mq_occupied','cff_occupied','em_occupied','phc_occupied','mq_remaining','cff_remaining','em_remaining','phc_remaining',
+            'circular_entry_id', 'cadre_code', 'total_capacity', 'mq_capacity', 'cff_capacity', 'em_capacity', 'phc_capacity',
+            'mq_occupied', 'cff_occupied', 'em_occupied', 'phc_occupied', 'mq_remaining', 'cff_remaining', 'em_remaining', 'phc_remaining',
         ]);
         if (! hash_equals($resultsHash, (string) $phase1->phase1_output_hash)
             || ! hash_equals($ledgersHash, (string) $phase1->seat_ledger_hash)) {
@@ -302,10 +305,22 @@ final class AllocationA4Service
                     $count = $converted[$entryId][$bucket];
                     if ($count > 0) {
                         $events[] = $this->event(
-                            ++$sequence, 0, 'INITIAL_QUOTA_VACANCY_CONVERTED',
-                            null, null, null, null, null,
-                            $entryId, (int) $ledger->cadre_code, 'MQ', null, null,
-                            'NM', 'A3_QUOTA_VACANCY_TO_MERIT', $bucket,
+                            ++$sequence,
+                            0,
+                            'INITIAL_QUOTA_VACANCY_CONVERTED',
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            $entryId,
+                            (int) $ledger->cadre_code,
+                            'MQ',
+                            null,
+                            null,
+                            'NM',
+                            'A3_QUOTA_VACANCY_TO_MERIT',
+                            $bucket,
                             ['converted_seat_count' => $count]
                         );
                     }
@@ -457,11 +472,22 @@ final class AllocationA4Service
                     }
                     if ($captureEvents) {
                         $events[] = $this->event(
-                            ++$sequence, $iteration, 'RELEASED_QUOTA_SEAT_CONVERTED',
+                            ++$sequence,
+                            $iteration,
+                            'RELEASED_QUOTA_SEAT_CONVERTED',
                             (int) $candidateId,
-                            $oldEntry, (int) $old['cadre_code'], $bucket, (int) $old['choice_position'],
-                            null, null, null, null, null,
-                            'NM', 'RELEASED_QUOTA_TO_MERIT_CAPACITY', $bucket,
+                            $oldEntry,
+                            (int) $old['cadre_code'],
+                            $bucket,
+                            (int) $old['choice_position'],
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            'NM',
+                            'RELEASED_QUOTA_TO_MERIT_CAPACITY',
+                            $bucket,
                             ['released_by_movement' => $movement, 'released_by_reason' => $reason]
                         );
                     }
@@ -501,17 +527,17 @@ final class AllocationA4Service
             'seat_meta' => $seatMeta,
             'locked_final' => $lockedFinal,
             'output_hash' => $this->hashRows($results, [
-                'registration_id','cadre_code','choice_position','merit_position','merit_source','allocation_basis','movement_type','decision_status',
-                'original_cadre_code','original_choice_position','original_allocation_basis',
+                'registration_id', 'cadre_code', 'choice_position', 'merit_position', 'merit_source', 'allocation_basis', 'movement_type', 'decision_status',
+                'original_cadre_code', 'original_choice_position', 'original_allocation_basis',
             ]),
             'seat_ledger_hash' => $this->hashRows($ledgers, [
-                'circular_entry_id','cadre_code','total_capacity','mq_capacity','cff_capacity','em_capacity','phc_capacity',
-                'converted_cff','converted_em','converted_phc','merit_capacity','mq_occupied','cff_occupied','em_occupied','phc_occupied',
-                'total_occupied','total_remaining','nm_count','shifted_count','quota_to_merit_count',
+                'circular_entry_id', 'cadre_code', 'total_capacity', 'mq_capacity', 'cff_capacity', 'em_capacity', 'phc_capacity',
+                'converted_cff', 'converted_em', 'converted_phc', 'merit_capacity', 'mq_occupied', 'cff_occupied', 'em_occupied', 'phc_occupied',
+                'total_occupied', 'total_remaining', 'nm_count', 'shifted_count', 'quota_to_merit_count',
             ]),
             'movement_hash' => $this->hashRows($events, [
-                'sequence_no','iteration_no','event','registration_id','from_cadre_code','from_basis','from_choice_position',
-                'to_cadre_code','to_basis','to_choice_position','target_merit_position','movement_type','reason','converted_from',
+                'sequence_no', 'iteration_no', 'event', 'registration_id', 'from_cadre_code', 'from_basis', 'from_choice_position',
+                'to_cadre_code', 'to_basis', 'to_choice_position', 'target_merit_position', 'movement_type', 'reason', 'converted_from',
             ]),
         ];
     }
@@ -561,6 +587,7 @@ final class AllocationA4Service
                 throw new RuntimeException("INVARIANT_NEGATIVE_A4_RESIDUAL_CAPACITY_FAILED: Entry {$entryId} has locked FINAL MQ occupancy above merit capacity.");
             }
         }
+
         return $capacity;
     }
 
@@ -592,7 +619,9 @@ final class AllocationA4Service
                 }));
             }
 
-            usort($allowed, fn (array $a, array $b): int =>
+            usort(
+                $allowed,
+                fn (array $a, array $b): int =>
                 [(int) $a['choice_position'], (int) $a['circular_entry_id']]
                 <=> [(int) $b['choice_position'], (int) $b['circular_entry_id']]
             );
@@ -600,6 +629,7 @@ final class AllocationA4Service
                 $out[$candidateId] = $allowed;
             }
         }
+
         return $out;
     }
 
@@ -645,7 +675,9 @@ final class AllocationA4Service
                     $contenders[(int) $candidateId] = $proposal;
                 }
 
-                uasort($contenders, fn (array $a, array $b): int =>
+                uasort(
+                    $contenders,
+                    fn (array $a, array $b): int =>
                     [(int) $a['merit_position'], (int) $a['registration_id']]
                     <=> [(int) $b['merit_position'], (int) $b['registration_id']]
                 );
@@ -672,6 +704,7 @@ final class AllocationA4Service
         }
 
         ksort($heldByCandidate, SORT_NUMERIC);
+
         return $heldByCandidate;
     }
 
@@ -683,13 +716,17 @@ final class AllocationA4Service
             if (! $candidate) throw new RuntimeException("A4 candidate {$candidateId} missing from frozen input.");
             $orig = $original[$candidateId] ?? null;
 
-            $movement = 'DIRECT'; $reason = 'A3_ALLOCATION_RETAINED';
+            $movement = 'DIRECT';
+            $reason = 'A3_ALLOCATION_RETAINED';
             if ($orig === null) {
-                $movement = 'NM'; $reason = 'NON_ALLOCATED_TO_MERIT_NM';
+                $movement = 'NM';
+                $reason = 'NON_ALLOCATED_TO_MERIT_NM';
             } elseif ((int) $orig['circular_entry_id'] !== (int) $a['circular_entry_id']) {
-                $movement = 'SHIFTED'; $reason = 'HIGHER_CHOICE_MERIT_UPGRADE';
+                $movement = 'SHIFTED';
+                $reason = 'HIGHER_CHOICE_MERIT_UPGRADE';
             } elseif ((string) $orig['allocation_basis'] !== 'MQ' && (string) $a['allocation_basis'] === 'MQ') {
-                $movement = 'NM'; $reason = 'QUOTA_TO_MERIT_CONVERSION';
+                $movement = 'NM';
+                $reason = 'QUOTA_TO_MERIT_CONVERSION';
             }
 
             $rows[] = [
@@ -713,65 +750,88 @@ final class AllocationA4Service
             ];
         }
         usort($rows, fn (array $a, array $b): int => [$a['registration_id'], $a['cadre_code']] <=> [$b['registration_id'], $b['cadre_code']]);
+
         return $rows;
     }
 
     private function buildSeatLedgers(array $source, array $seatMeta, array $converted, array $assignments, array $results, array $events): array
     {
-        $occupied = []; $movementByTarget = [];
+        $occupied = [];
+        $movementByTarget = [];
         foreach ($results as $r) {
-            $e=(int)$r['circular_entry_id']; $b=(string)$r['allocation_basis'];
-            $occupied[$e][$b]=(int)($occupied[$e][$b]??0)+1;
-            if ($r['movement_type']==='NM') $movementByTarget[$e]['NM']=(int)($movementByTarget[$e]['NM']??0)+1;
-            if ($r['movement_type']==='SHIFTED') $movementByTarget[$e]['SHIFTED']=(int)($movementByTarget[$e]['SHIFTED']??0)+1;
-            if ($r['decision_reason']==='QUOTA_TO_MERIT_CONVERSION') $movementByTarget[$e]['Q2M']=(int)($movementByTarget[$e]['Q2M']??0)+1;
+            $e=(int) $r['circular_entry_id'];
+            $b=(string) $r['allocation_basis'];
+            $occupied[$e][$b]=(int) ($occupied[$e][$b]??0)+1;
+            if ($r['movement_type']==='NM') $movementByTarget[$e]['NM']=(int) ($movementByTarget[$e]['NM']??0)+1;
+            if ($r['movement_type']==='SHIFTED') $movementByTarget[$e]['SHIFTED']=(int) ($movementByTarget[$e]['SHIFTED']??0)+1;
+            if ($r['decision_reason']==='QUOTA_TO_MERIT_CONVERSION') $movementByTarget[$e]['Q2M']=(int) ($movementByTarget[$e]['Q2M']??0)+1;
         }
-        ksort($seatMeta,SORT_NUMERIC); $rows=[];
+        ksort($seatMeta, SORT_NUMERIC);
+        $rows=[];
         foreach ($seatMeta as $e=>$seat) {
-            $mq=(int)($occupied[$e]['MQ']??0); $cff=(int)($occupied[$e]['CFF']??0); $em=(int)($occupied[$e]['EM']??0); $phc=(int)($occupied[$e]['PHC']??0);
-            $total=$mq+$cff+$em+$phc; $meritCap=(int)$seat['MQ']+array_sum($converted[$e]??[]);
+            $mq=(int) ($occupied[$e]['MQ']??0);
+            $cff=(int) ($occupied[$e]['CFF']??0);
+            $em=(int) ($occupied[$e]['EM']??0);
+            $phc=(int) ($occupied[$e]['PHC']??0);
+            $total=$mq+$cff+$em+$phc;
+            $meritCap=(int) $seat['MQ']+array_sum($converted[$e]??[]);
             $rows[]=[
-                'circular_entry_id'=>(int)$e,'cadre_code'=>(int)$seat['cadre_code'],'total_capacity'=>(int)$seat['total'],
-                'mq_capacity'=>(int)$seat['MQ'],'cff_capacity'=>(int)$seat['CFF'],'em_capacity'=>(int)$seat['EM'],'phc_capacity'=>(int)$seat['PHC'],
-                'converted_cff'=>(int)($converted[$e]['CFF']??0),'converted_em'=>(int)($converted[$e]['EM']??0),'converted_phc'=>(int)($converted[$e]['PHC']??0),
-                'merit_capacity'=>$meritCap,'mq_occupied'=>$mq,'cff_occupied'=>$cff,'em_occupied'=>$em,'phc_occupied'=>$phc,
-                'total_occupied'=>$total,'total_remaining'=>(int)$seat['total']-$total,
-                'nm_count'=>(int)($movementByTarget[$e]['NM']??0),'shifted_count'=>(int)($movementByTarget[$e]['SHIFTED']??0),'quota_to_merit_count'=>(int)($movementByTarget[$e]['Q2M']??0),
+                'circular_entry_id'=>(int) $e, 'cadre_code'=>(int) $seat['cadre_code'], 'total_capacity'=>(int) $seat['total'],
+                'mq_capacity'=>(int) $seat['MQ'], 'cff_capacity'=>(int) $seat['CFF'], 'em_capacity'=>(int) $seat['EM'], 'phc_capacity'=>(int) $seat['PHC'],
+                'converted_cff'=>(int) ($converted[$e]['CFF']??0), 'converted_em'=>(int) ($converted[$e]['EM']??0), 'converted_phc'=>(int) ($converted[$e]['PHC']??0),
+                'merit_capacity'=>$meritCap, 'mq_occupied'=>$mq, 'cff_occupied'=>$cff, 'em_occupied'=>$em, 'phc_occupied'=>$phc,
+                'total_occupied'=>$total, 'total_remaining'=>(int) $seat['total']-$total,
+                'nm_count'=>(int) ($movementByTarget[$e]['NM']??0), 'shifted_count'=>(int) ($movementByTarget[$e]['SHIFTED']??0), 'quota_to_merit_count'=>(int) ($movementByTarget[$e]['Q2M']??0),
             ];
         }
+
         return $rows;
     }
 
     private function countResults(array $source, array $results, array $events): array
     {
-        $c=['candidate_total'=>$source['candidates']->count(),'allocated'=>count($results),'unallocated'=>$source['candidates']->count()-count($results),'MQ'=>0,'CFF'=>0,'EM'=>0,'PHC'=>0,'NM'=>0,'SHIFTED'=>0,'QUOTA_TO_MERIT'=>0];
-        foreach($results as $r){$c[$r['allocation_basis']]++; if($r['movement_type']==='NM')$c['NM']++; if($r['movement_type']==='SHIFTED')$c['SHIFTED']++;}
-        $seen=[]; foreach($events as $e){if($e['reason']==='QUOTA_TO_MERIT_CONVERSION' && $e['registration_id']!==null)$seen[(int)$e['registration_id']]=true;}
-        $c['QUOTA_TO_MERIT']=count($seen); return $c;
+        $c=['candidate_total'=>$source['candidates']->count(), 'allocated'=>count($results), 'unallocated'=>$source['candidates']->count()-count($results), 'MQ'=>0, 'CFF'=>0, 'EM'=>0, 'PHC'=>0, 'NM'=>0, 'SHIFTED'=>0, 'QUOTA_TO_MERIT'=>0];
+        foreach($results as $r) {
+            $c[$r['allocation_basis']]++;
+            if($r['movement_type']==='NM')$c['NM']++;
+            if($r['movement_type']==='SHIFTED')$c['SHIFTED']++;
+        }
+        $seen=[];
+        foreach($events as $e) {
+            if($e['reason']==='QUOTA_TO_MERIT_CONVERSION' && $e['registration_id']!==null)$seen[(int) $e['registration_id']]=true;
+        }
+        $c['QUOTA_TO_MERIT']=count($seen);
+
+        return $c;
     }
 
     /** Hard A4 invariants; any failure blocks the entire A4 commit. */
     private function assertInvariants(array $source, array $solution): void
     {
-        $resultsByCandidate=[]; $queueLookup=[];
-        foreach($source['choices'] as $cid=>$rows) foreach($rows as $q) $queueLookup[$cid][(int)$q['circular_entry_id']]=$q;
-        foreach($solution['results'] as $r){
-            $cid=(int)$r['registration_id']; if(isset($resultsByCandidate[$cid])) throw new RuntimeException("INVARIANT_ONE_CADRE_PER_CANDIDATE_FAILED: {$cid}");
-            $resultsByCandidate[$cid]=$r; $q=$queueLookup[$cid][(int)$r['circular_entry_id']]??null;
-            if(!$q) throw new RuntimeException("INVARIANT_A4_CHOICE_MEMBERSHIP_FAILED: {$cid}");
-            if((int)$q['merit_position']!==(int)$r['merit_position'] || (string)$q['merit_source']!==(string)$r['merit_source']) throw new RuntimeException("INVARIANT_A4_MERIT_SOURCE_FAILED: {$cid}");
+        $resultsByCandidate=[];
+        $queueLookup=[];
+        foreach($source['choices'] as $cid=>$rows) foreach($rows as $q) $queueLookup[$cid][(int) $q['circular_entry_id']]=$q;
+        foreach($solution['results'] as $r) {
+            $cid=(int) $r['registration_id'];
+            if(isset($resultsByCandidate[$cid])) throw new RuntimeException("INVARIANT_ONE_CADRE_PER_CANDIDATE_FAILED: {$cid}");
+            $resultsByCandidate[$cid]=$r;
+            $q=$queueLookup[$cid][(int) $r['circular_entry_id']]??null;
+            if(! $q) throw new RuntimeException("INVARIANT_A4_CHOICE_MEMBERSHIP_FAILED: {$cid}");
+            if((int) $q['merit_position']!==(int) $r['merit_position'] || (string) $q['merit_source']!==(string) $r['merit_source']) throw new RuntimeException("INVARIANT_A4_MERIT_SOURCE_FAILED: {$cid}");
             $orig=$source['a3_results']->get($cid);
-            if($orig && (string)$orig->decision_status==='FINAL'){
-                if((int)$orig->circular_entry_id!==(int)$r['circular_entry_id'] || (string)$orig->allocation_basis!==(string)$r['allocation_basis']) throw new RuntimeException("INVARIANT_A3_FINAL_LOCK_FAILED: {$cid}");
+            if($orig && (string) $orig->decision_status==='FINAL') {
+                if((int) $orig->circular_entry_id!==(int) $r['circular_entry_id'] || (string) $orig->allocation_basis!==(string) $r['allocation_basis']) throw new RuntimeException("INVARIANT_A3_FINAL_LOCK_FAILED: {$cid}");
             }
-            if($orig && (string)$orig->decision_status==='TEMPORARY' && (int)$r['choice_position']>(int)$orig->choice_position) throw new RuntimeException("INVARIANT_A4_DOWNWARD_MOVEMENT_FAILED: {$cid}");
+            if($orig && (string) $orig->decision_status==='TEMPORARY' && (int) $r['choice_position']>(int) $orig->choice_position) throw new RuntimeException("INVARIANT_A4_DOWNWARD_MOVEMENT_FAILED: {$cid}");
         }
 
         // Seat conservation and one-time quota conversion.
-        foreach($solution['seat_ledgers'] as $l){
-            if((int)$l['total_occupied']>(int)$l['total_capacity'] || (int)$l['total_remaining']<0) throw new RuntimeException('INVARIANT_A4_SEAT_CAPACITY_FAILED.');
-            foreach(['cff','em','phc'] as $q){ if((int)$l['converted_'.$q]>(int)$l[$q.'_capacity']) throw new RuntimeException('INVARIANT_A4_QUOTA_CONVERSION_OVERFLOW_FAILED.'); }
-            if((int)$l['mq_occupied']>(int)$l['merit_capacity']) throw new RuntimeException('INVARIANT_A4_MERIT_CAPACITY_FAILED.');
+        foreach($solution['seat_ledgers'] as $l) {
+            if((int) $l['total_occupied']>(int) $l['total_capacity'] || (int) $l['total_remaining']<0) throw new RuntimeException('INVARIANT_A4_SEAT_CAPACITY_FAILED.');
+            foreach(['cff', 'em', 'phc'] as $q) {
+                if((int) $l['converted_'.$q]>(int) $l[$q.'_capacity']) throw new RuntimeException('INVARIANT_A4_QUOTA_CONVERSION_OVERFLOW_FAILED.');
+            }
+            if((int) $l['mq_occupied']>(int) $l['merit_capacity']) throw new RuntimeException('INVARIANT_A4_MERIT_CAPACITY_FAILED.');
         }
 
         // Re-solve the COMPLETE residual market from the committed A4 state.
@@ -809,7 +869,7 @@ final class AllocationA4Service
                 if (! $same && (int) $target['choice_position'] < (int) $current['choice_position']) {
                     throw new RuntimeException("INVARIANT_HIGHER_CHOICE_ATTAINABLE_FAILED: Candidate {$candidateId} still has higher attainable choice {$target['choice_position']}.");
                 }
-                if ($same && in_array((string) $current['allocation_basis'], ['CFF','EM','PHC'], true)) {
+                if ($same && in_array((string) $current['allocation_basis'], ['CFF', 'EM', 'PHC'], true)) {
                     throw new RuntimeException("INVARIANT_QUOTA_TO_MERIT_ATTAINABLE_FAILED: Candidate {$candidateId} still qualifies for same-cadre merit conversion.");
                 }
             }
@@ -823,15 +883,20 @@ final class AllocationA4Service
         // effective INVARIANT_A4_MERIT_BYPASS_FAILED protection in the full-market solver.
     }
 
-    private function event(int $seq,int $iteration,string $event,?int $registrationId,?int $fromEntry,?int $fromCadre,?string $fromBasis,?int $fromChoice,?int $toEntry,?int $toCadre,?string $toBasis,?int $toChoice,?int $merit,?string $movement,?string $reason,?string $convertedFrom,array $context=[]): array
+    private function event(int $seq, int $iteration, string $event, ?int $registrationId, ?int $fromEntry, ?int $fromCadre, ?string $fromBasis, ?int $fromChoice, ?int $toEntry, ?int $toCadre, ?string $toBasis, ?int $toChoice, ?int $merit, ?string $movement, ?string $reason, ?string $convertedFrom, array $context=[]): array
     {
-        return ['sequence_no'=>$seq,'iteration_no'=>$iteration,'event'=>$event,'registration_id'=>$registrationId,'from_circular_entry_id'=>$fromEntry,'from_cadre_code'=>$fromCadre,'from_basis'=>$fromBasis,'from_choice_position'=>$fromChoice,'to_circular_entry_id'=>$toEntry,'to_cadre_code'=>$toCadre,'to_basis'=>$toBasis,'to_choice_position'=>$toChoice,'target_merit_position'=>$merit,'movement_type'=>$movement,'reason'=>$reason,'converted_from'=>$convertedFrom,'context'=>$context?:null];
+        return ['sequence_no'=>$seq, 'iteration_no'=>$iteration, 'event'=>$event, 'registration_id'=>$registrationId, 'from_circular_entry_id'=>$fromEntry, 'from_cadre_code'=>$fromCadre, 'from_basis'=>$fromBasis, 'from_choice_position'=>$fromChoice, 'to_circular_entry_id'=>$toEntry, 'to_cadre_code'=>$toCadre, 'to_basis'=>$toBasis, 'to_choice_position'=>$toChoice, 'target_merit_position'=>$merit, 'movement_type'=>$movement, 'reason'=>$reason, 'converted_from'=>$convertedFrom, 'context'=>$context ?: null];
     }
 
-    private function hashRows(array $rows,array $fields): string
+    private function hashRows(array $rows, array $fields): string
     {
-        $payload=[]; foreach($rows as $row)$payload[]=array_map(fn(string $f)=>$row[$f]??null,$fields);
-        return hash('sha256',json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
+        $payload=[];
+        foreach($rows as $row)$payload[]=array_map(fn (string $f) =>$row[$f]??null, $fields);
+
+        return hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
     }
-    private function progress(?callable $cb,string $phase,int $pct,string $msg,int $current=0,int $total=0): void { if($cb)$cb($phase,$pct,$msg,$current,$total); }
+    private function progress(?callable $cb, string $phase, int $pct, string $msg, int $current=0, int $total=0): void
+    {
+        if($cb)$cb($phase,$pct,$msg,$current,$total);
+    }
 }

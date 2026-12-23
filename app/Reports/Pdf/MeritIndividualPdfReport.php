@@ -27,7 +27,8 @@ final class MeritIndividualPdfReport
     public function __construct(
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly ExaminationContext $context,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(MeritResult $result): array
@@ -154,6 +155,7 @@ final class MeritIndividualPdfReport
         if (! is_dir($path) && ! mkdir($path, 0775, true) && ! is_dir($path)) {
             throw new RuntimeException('Unable to create mPDF temp directory.');
         }
+
         return $path;
     }
 }

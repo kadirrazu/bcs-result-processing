@@ -12,7 +12,8 @@ final class CreateRegistrationAction
     public function __construct(
         private readonly RegistrationQuotaResolver $quotaResolver,
         private readonly RegistrationBusinessRuleNormalizer $businessRules,
-    ) {}
+    ) {
+    }
 
     /** @param array<string, mixed> $attributes */
     public function execute(array $attributes): Registration

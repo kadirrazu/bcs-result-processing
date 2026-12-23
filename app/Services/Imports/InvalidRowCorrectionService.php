@@ -135,7 +135,14 @@ final class InvalidRowCorrectionService
 
         $timestamp = now();
         DB::connection('exam')->transaction(function () use (
-            $module, $batch, $entries, $currentRows, $definition, $actor, $file, $timestamp
+            $module,
+            $batch,
+            $entries,
+            $currentRows,
+            $definition,
+            $actor,
+            $file,
+            $timestamp
         ): void {
             foreach ($entries as $entry) {
                 $sourceRow = $entry['source_row'];
@@ -234,7 +241,10 @@ final class InvalidRowCorrectionService
                 break;
             }
         } finally {
-            try { $reader->close(); } catch (Throwable) {}
+            try {
+                $reader->close();
+            } catch (Throwable) {
+            }
         }
 
         return $entries;
@@ -285,13 +295,19 @@ final class InvalidRowCorrectionService
 
         if ($module === 'viva_board') {
             $payload = is_array($row->raw_payload ?? null) ? $row->raw_payload : (json_decode((string) ($row->raw_payload ?? ''), true) ?: []);
-            $result = []; foreach ((array) config('viva.board_headers', []) as $header) { $result[$header] = $payload[$header] ?? null; } return $result;
+            $result = [];
+            foreach ((array) config('viva.board_headers', []) as $header) {
+                $result[$header] = $payload[$header] ?? null;
+            }
+
+return $result;
         }
 
         if ($module === 'viva_mapping') {
             $payload = is_array($row->raw_payload ?? null)
                 ? $row->raw_payload
                 : (json_decode((string) ($row->raw_payload ?? ''), true) ?: []);
+
             return [
                 'user' => $payload['user'] ?? $row->user_id,
                 'reg' => $payload['reg'] ?? $row->reg,
@@ -306,6 +322,7 @@ final class InvalidRowCorrectionService
         foreach ((array) config('written.headers', []) as $header) {
             $result[$header] = $payload[$header] ?? null;
         }
+
         return $result;
     }
 
@@ -374,9 +391,13 @@ final class InvalidRowCorrectionService
         }
 
         if ($module === 'viva_board') {
-            $raw=[]; foreach ((array) config('viva.board_headers', []) as $header) { $raw[$header]=$this->nullable($payload[$header] ?? null); }
-            $flag=static fn($v): bool => trim((string)($v ?? '')) !== '';
-            return ['raw_payload'=>json_encode($raw, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),'viva_candidate_mapping_id'=>null,'registration_id'=>null,'code'=>$this->normalizeCode($payload['code']??null),'raw_viva_date'=>$this->nullable($payload['viva_date']??null),'viva_date'=>null,'member_id'=>$this->nullable($payload['member_id']??null),'raw_mark'=>$this->nullable($payload['mark']??null),'mark'=>null,'attendance_status'=>null,'raw_viva_cff'=>$this->nullable($payload['viva_cff']??null),'raw_viva_em'=>$this->nullable($payload['viva_em']??null),'raw_viva_phc'=>$this->nullable($payload['viva_phc']??null),'viva_cff'=>$flag($payload['viva_cff']??null),'viva_em'=>$flag($payload['viva_em']??null),'viva_phc'=>$flag($payload['viva_phc']??null),'raw_invalid_flag'=>$this->nullable($payload['invalid']??null),'raw_issue_flag'=>$this->nullable($payload['issue']??null),'invalid_flag'=>$flag($payload['invalid']??null),'issue_flag'=>$flag($payload['issue']??null),'validation_status'=>'pending','validation_errors'=>null,'validation_warnings'=>null,'updated_at'=>$timestamp];
+            $raw=[];
+            foreach ((array) config('viva.board_headers', []) as $header) {
+                $raw[$header]=$this->nullable($payload[$header] ?? null);
+            }
+            $flag=static fn ($v): bool => trim((string) ($v ?? '')) !== '';
+
+            return ['raw_payload'=>json_encode($raw, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES), 'viva_candidate_mapping_id'=>null, 'registration_id'=>null, 'code'=>$this->normalizeCode($payload['code']??null), 'raw_viva_date'=>$this->nullable($payload['viva_date']??null), 'viva_date'=>null, 'member_id'=>$this->nullable($payload['member_id']??null), 'raw_mark'=>$this->nullable($payload['mark']??null), 'mark'=>null, 'attendance_status'=>null, 'raw_viva_cff'=>$this->nullable($payload['viva_cff']??null), 'raw_viva_em'=>$this->nullable($payload['viva_em']??null), 'raw_viva_phc'=>$this->nullable($payload['viva_phc']??null), 'viva_cff'=>$flag($payload['viva_cff']??null), 'viva_em'=>$flag($payload['viva_em']??null), 'viva_phc'=>$flag($payload['viva_phc']??null), 'raw_invalid_flag'=>$this->nullable($payload['invalid']??null), 'raw_issue_flag'=>$this->nullable($payload['issue']??null), 'invalid_flag'=>$flag($payload['invalid']??null), 'issue_flag'=>$flag($payload['issue']??null), 'validation_status'=>'pending', 'validation_errors'=>null, 'validation_warnings'=>null, 'updated_at'=>$timestamp];
         }
 
         if ($module === 'viva_mapping') {
@@ -385,6 +406,7 @@ final class InvalidRowCorrectionService
                 'reg' => $this->nullable($payload['reg'] ?? null),
                 'code' => $this->nullable($payload['code'] ?? null),
             ];
+
             return [
                 'raw_payload' => json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 'registration_id' => null,
@@ -430,6 +452,7 @@ final class InvalidRowCorrectionService
                 return false;
             }
         }
+
         return true;
     }
 
@@ -442,6 +465,7 @@ final class InvalidRowCorrectionService
             return null;
         }
         $value = trim((string) $value);
+
         return $value === '' ? null : $value;
     }
 
@@ -453,12 +477,14 @@ final class InvalidRowCorrectionService
     private function nullable(mixed $value): ?string
     {
         $value = $this->sourceText($value);
+
         return $value === '' ? null : $value;
     }
 
     private function normalizeUser(mixed $value): ?string
     {
         $value = strtoupper(trim((string) ($value ?? '')));
+
         return $value === '' ? null : $value;
     }
 
@@ -468,6 +494,7 @@ final class InvalidRowCorrectionService
         if (str_ends_with($value, '.0')) {
             $value = substr($value, 0, -2);
         }
+
         return $value === '' ? null : $value;
     }
 
@@ -477,6 +504,7 @@ final class InvalidRowCorrectionService
         if (preg_match('/^\d+\.0$/', $value) === 1) {
             $value = substr($value, 0, -2);
         }
+
         return $value === '' ? null : $value;
     }
 
@@ -487,6 +515,7 @@ final class InvalidRowCorrectionService
                 return true;
             }
         }
+
         return false;
     }
 }

@@ -54,7 +54,12 @@ final class RegistrationApprovalService
                 ->whereIn('validation_status', ['valid', 'warning'])
                 ->orderBy('id')
                 ->chunkById($chunkSize, function ($rows) use (
-                    $batch, $batchId, &$processed, &$inserted, &$updated, $eligible
+                    $batch,
+                    $batchId,
+                    &$processed,
+                    &$inserted,
+                    &$updated,
+                    $eligible
                 ): void {
                     $regs = $rows->pluck('reg')->filter()->unique()->values()->all();
                     $existing = DB::connection('exam')->table('registrations')
@@ -108,7 +113,13 @@ final class RegistrationApprovalService
                     }
 
                     DB::connection('exam')->transaction(function () use (
-                        $payload, $rows, $existing, $batchId, $timestamp, &$inserted, &$updated
+                        $payload,
+                        $rows,
+                        $existing,
+                        $batchId,
+                        $timestamp,
+                        &$inserted,
+                        &$updated
                     ): void {
                         DB::connection('exam')->table('registrations')->upsert(
                             $payload,

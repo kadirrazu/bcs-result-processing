@@ -7,7 +7,9 @@ use OpenSpout\Writer\XLSX\Writer;
 
 final class ChoiceTemplateService
 {
-    public function __construct(private readonly ChoiceColumnResolver $columns) {}
+    public function __construct(private readonly ChoiceColumnResolver $columns)
+    {
+    }
 
     public function create(string $path): void
     {

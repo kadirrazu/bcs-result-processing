@@ -16,7 +16,8 @@ final readonly class CadreMasterData
         public CadreType $type,
         public int $displayOrder,
         public bool $isActive,
-    ) {}
+    ) {
+    }
 
     public static function fromValidated(array $validated, bool $isActive): self
     {

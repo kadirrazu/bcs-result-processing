@@ -17,7 +17,9 @@ final class ChoiceValidationVivaStaleService
     private const STALE_REASON_PREFIX = 'VIVA_RESULT_CHANGED:';
     private const AUDIT_ACTION = 'CHOICE_VALIDATION_STALE_DUE_TO_VIVA_CHANGE';
 
-    public function __construct(private readonly DownstreamStalePropagationService $downstream) {}
+    public function __construct(private readonly DownstreamStalePropagationService $downstream)
+    {
+    }
 
     public function synchronize(?int $actorId = null): ChoiceValidationProcessingState
     {

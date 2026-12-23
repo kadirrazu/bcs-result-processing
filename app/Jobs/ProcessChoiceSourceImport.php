@@ -15,11 +15,24 @@ use Throwable;
 final class ProcessChoiceSourceImport implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-    public int $tries=1; public int $timeout=0;
-    public function __construct(public readonly int $examinationId, public readonly int $batchId, public readonly int $actorId){$this->onQueue((string)config('choice-validation.queue','imports'));}
-    public function handle(ExaminationConnectionManager $connections, ChoiceSourceImportService $service):void{
-        $exam=Examination::query()->findOrFail($this->examinationId);$connections->configure($exam);
-        try{$service->process($this->batchId);}finally{$connections->disconnect();}
+    public int $tries=1;
+    public int $timeout=0;
+    public function __construct(public readonly int $examinationId, public readonly int $batchId, public readonly int $actorId)
+    {
+        $this->onQueue((string) config('choice-validation.queue', 'imports'));
     }
-    public function failed(?Throwable $exception):void{report($exception);}
+    public function handle(ExaminationConnectionManager $connections, ChoiceSourceImportService $service):void
+    {
+        $exam=Examination::query()->findOrFail($this->examinationId);
+        $connections->configure($exam);
+        try {
+            $service->process($this->batchId);
+        } finally {
+            $connections->disconnect();
+        }
+    }
+    public function failed(?Throwable $exception):void
+    {
+        report($exception);
+    }
 }

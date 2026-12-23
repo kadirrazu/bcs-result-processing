@@ -18,6 +18,7 @@ final class ChoiceOptimizationSettingsService
         if (! (bool) $setting->optimization_enabled) {
             $setting->forceFill(['optimization_enabled' => true])->save();
         }
+
         return $setting->refresh();
     }
 
@@ -55,6 +56,7 @@ final class ChoiceOptimizationSettingsService
             if (! (bool) $setting->optimization_enabled) {
                 $setting->forceFill(['optimization_enabled' => true, 'updated_by' => $actorId])->save();
             }
+
             return $setting->refresh();
         });
     }

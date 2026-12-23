@@ -2,6 +2,7 @@
 
 namespace App\Reports\Pdf;
 
+use App\Services\NonCadre\Merit\NonCadreMeritService;
 use App\Services\NonCadre\Reporting\NonCadreReportingService;
 use Illuminate\Support\Str;
 use Mpdf\Mpdf;
@@ -15,10 +16,11 @@ final class NonCadreInteractivePdfReport
         $identity = $mode === 'booklet';
         $title = '';
         $view = '';
-        $data = ['mode' => $mode, 'examinationName' => $examinationName];
+        $meritLabel = NonCadreMeritService::allocationLabel($reports->requireReady());
+        $data = ['mode' => $mode, 'examinationName' => $examinationName, 'meritLabel' => $meritLabel];
 
         if ($scope === 'common') {
-            $title = 'Common Merit Position Allocation '.($identity ? 'Booklet Publishing' : 'Verification').' Report';
+            $title = $meritLabel.' Position Allocation '.($identity ? 'Booklet Publishing' : 'Verification').' Report';
             $view = 'reports.pdf.non-cadre.common';
             $data['rows'] = $reports->commonMeritAll($identity);
         } elseif ($scope === 'posts') {
@@ -50,6 +52,7 @@ final class NonCadreInteractivePdfReport
         $data['title'] = $title;
         $mpdf->WriteHTML(view($view, $data)->render());
         $slug = Str::slug($examinationName) ?: 'bcs';
+
         return ['content' => $mpdf->Output('', Destination::STRING_RETURN), 'filename' => $slug.'-non-cadre-'.Str::slug($scope.'-'.$mode).'-'.now()->format('Ymd-His').'.pdf'];
     }
 
@@ -57,6 +60,7 @@ final class NonCadreInteractivePdfReport
     {
         $path = storage_path('app/private/mpdf/non-cadre-reporting');
         if (! is_dir($path) && ! mkdir($path, 0775, true) && ! is_dir($path)) throw new RuntimeException("Unable to create mPDF temporary directory [{$path}].");
+
         return $path;
     }
 }

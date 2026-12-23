@@ -7,7 +7,9 @@ use InvalidArgumentException;
 /** Resolve and expose a whitelisted master-data import definition. */
 final readonly class MasterDataImportDefinition
 {
-    public function __construct(public string $key, public array $config) {}
+    public function __construct(public string $key, public array $config)
+    {
+    }
 
     public static function resolve(string $key): self
     {
@@ -20,13 +22,40 @@ final readonly class MasterDataImportDefinition
         return new self($key, $config);
     }
 
-    public function model(): string { return $this->config['model']; }
-    public function headers(): array { return $this->config['headers']; }
-    public function required(): array { return $this->config['required']; }
-    public function uniqueBy(): string { return $this->config['unique_by']; }
-    public function additionalUniqueBy(): array { return $this->config['additional_unique_by'] ?? []; }
-    public function allUniqueColumns(): array { return [$this->uniqueBy(), ...$this->additionalUniqueBy()]; }
-    public function label(): string { return $this->config['label']; }
-    public function route(): string { return $this->config['route']; }
-    public function routeParameters(): array { return $this->config['route_parameters'] ?? []; }
+    public function model(): string
+    {
+        return $this->config['model'];
+    }
+    public function headers(): array
+    {
+        return $this->config['headers'];
+    }
+    public function required(): array
+    {
+        return $this->config['required'];
+    }
+    public function uniqueBy(): string
+    {
+        return $this->config['unique_by'];
+    }
+    public function additionalUniqueBy(): array
+    {
+        return $this->config['additional_unique_by'] ?? [];
+    }
+    public function allUniqueColumns(): array
+    {
+        return [$this->uniqueBy(), ...$this->additionalUniqueBy()];
+    }
+    public function label(): string
+    {
+        return $this->config['label'];
+    }
+    public function route(): string
+    {
+        return $this->config['route'];
+    }
+    public function routeParameters(): array
+    {
+        return $this->config['route_parameters'] ?? [];
+    }
 }

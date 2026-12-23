@@ -40,7 +40,7 @@ final class AllocationA6QueuedReusableExportContinuationContractTest extends Tes
         $controller = file_get_contents(app_path('Http/Controllers/AllocationA6Controller.php'));
         $reset = file_get_contents(config_path('development-module-reset.php'));
 
-        foreach (['Registration','Preliminary','Written','Viva','Tabulation','Choice','Merit','Allocation','A5 Validity'] as $module) {
+        foreach (['Registration', 'Preliminary', 'Written', 'Viva', 'Tabulation', 'Choice', 'Merit', 'Allocation', 'A5 Validity'] as $module) {
             self::assertStringContainsString($module, $catalog);
         }
         self::assertStringContainsString('selected_fields', $controller);

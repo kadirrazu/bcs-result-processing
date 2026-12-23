@@ -8,7 +8,9 @@ use App\Support\Examinations\ExaminationContext;
 
 final readonly class ResultMask
 {
-    public function __construct(private ExaminationContext $context) {}
+    public function __construct(private ExaminationContext $context)
+    {
+    }
 
     public function coded(ResultVisibilityModule $module): bool
     {

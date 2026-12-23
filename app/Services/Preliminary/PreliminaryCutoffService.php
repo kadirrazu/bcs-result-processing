@@ -12,7 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 final class PreliminaryCutoffService
 {
-    public function __construct(private readonly PreliminaryAuditService $audit) {}
+    public function __construct(private readonly PreliminaryAuditService $audit)
+    {
+    }
 
     public function propose(float $mark, string $reason, User $actor): PreliminaryCutoffDecision
     {
@@ -52,8 +54,10 @@ final class PreliminaryCutoffService
         });
 
         $this->audit->record(
-            'CUTOFF_PROPOSED', $actor,
-            $this->stateStatus($state), $this->stateStatus($state),
+            'CUTOFF_PROPOSED',
+            $actor,
+            $this->stateStatus($state),
+            $this->stateStatus($state),
             $reason,
             ['cutoff_mark' => number_format($mark, 2, '.', ''), 'pass_counts' => $counts],
             $before,
@@ -134,8 +138,10 @@ final class PreliminaryCutoffService
         $state->refresh();
 
         $this->audit->record(
-            'CUTOFF_APPROVED', $actor,
-            $beforeStatus, PreliminaryProcessingStatus::CutoffSet->value,
+            'CUTOFF_APPROVED',
+            $actor,
+            $beforeStatus,
+            PreliminaryProcessingStatus::CutoffSet->value,
             $reason,
             [
                 'decision_id' => $decision->id,

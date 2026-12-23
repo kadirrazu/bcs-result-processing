@@ -7,7 +7,9 @@ use App\Models\PostRelatedSubject;
 
 final class CircularEntryValidator
 {
-    public function __construct(private readonly CircularCodeResolver $codes) {}
+    public function __construct(private readonly CircularCodeResolver $codes)
+    {
+    }
 
     public function validate(array $data): array
     {

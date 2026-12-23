@@ -15,7 +15,8 @@ final class PreviousBcsRepositoryValidationService
 {
     public function __construct(
         private readonly PreviousBcsRepositoryAuditService $audit,
-    ) {}
+    ) {
+    }
 
     public function validate(int $datasetId, int $actorId): PreviousBcsRepositoryDataset
     {

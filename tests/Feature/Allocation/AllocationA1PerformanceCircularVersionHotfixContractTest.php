@@ -34,7 +34,7 @@ final class AllocationA1PerformanceCircularVersionHotfixContractTest extends Tes
         self::assertStringContainsString('Expected code(s): {$allowedCodes}', $seat);
         self::assertStringContainsString('Uploaded total_post={$total}; expected total_post={$expectedRow[\'total_post\']}', $seat);
 
-        self::assertStringContainsString('in_array($col, [4,5,6], true)', $seat);
+        self::assertStringContainsString('in_array($col, [4, 5, 6], true)', $seat);
         self::assertStringContainsString('blank cff/em/phc cells are treated as 0', $seat);
         self::assertStringContainsString('FINALIZED HASH ON FILE', $view);
     }

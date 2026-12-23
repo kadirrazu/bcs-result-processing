@@ -19,7 +19,7 @@ final class HistoricalPunishmentRepositoryUiAndScreeningScopeContractTest extend
         $this->assertStringContainsString('Punishment Expired', $index);
         $this->assertStringContainsString('Delete', $index);
 
-        foreach (['preliminary_initial','preliminary_final','written_initial','written_final','merit_initial','merit_final','allocation_final','noncadre_final'] as $phase) {
+        foreach (['preliminary_initial', 'preliminary_final', 'written_initial', 'written_final', 'merit_initial', 'merit_final', 'allocation_final', 'noncadre_final'] as $phase) {
             $this->assertStringContainsString("phase === '{$phase}'", $screen);
         }
     }

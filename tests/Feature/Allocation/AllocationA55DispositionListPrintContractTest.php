@@ -32,7 +32,7 @@ final class AllocationA55DispositionListPrintContractTest extends TestCase
         self::assertStringNotContainsString('$reports->cadres($a5)', $listMethod);
 
         self::assertStringContainsString("/a5-5/list/{status}", $routes);
-        self::assertStringContainsString("['WITHHELD','CANCELLED']", $routes);
+        self::assertStringContainsString("['WITHHELD', 'CANCELLED']", $routes);
         self::assertStringContainsString("View / Print List", $index);
 
         self::assertStringContainsString('Search by Reg / Name', $list);

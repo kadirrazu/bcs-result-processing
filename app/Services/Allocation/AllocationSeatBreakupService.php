@@ -25,7 +25,8 @@ final class AllocationSeatBreakupService
         private readonly CircularFinalizedDatasetService $circular,
         private readonly AllocationSettingsService $settings,
         private readonly AllocationSeatBreakupHasher $hasher,
-    ) {}
+    ) {
+    }
 
     public function templatePath(): string
     {
@@ -78,6 +79,7 @@ final class AllocationSeatBreakupService
         // when an old/edited workbook has already lost a trailing zero.
         $expected = $entries->map(function ($entry): array {
             $sl = (string) $entry->cadre_serial.($entry->sub_serial !== null ? '.'.$entry->sub_serial : '');
+
             return [
                 'sl' => $sl,
                 'entry_id' => (int) $entry->id,
@@ -106,26 +108,27 @@ final class AllocationSeatBreakupService
             $line = $index + 2;
             $sl = trim((string) ($values[0] ?? ''));
             $nums = [];
-            foreach ([1,2,3,4,5,6] as $col) {
+            foreach ([1, 2, 3, 4, 5, 6] as $col) {
                 $value = $values[$col] ?? null;
                 $trimmed = trim((string) ($value ?? ''));
 
                 // Empty quota buckets in operator-edited Excel mean zero.
                 // Identity/authority fields (cadre_code, total_post) and MQ must
                 // remain explicit so accidental omissions are never hidden.
-                if ($trimmed === '' && in_array($col, [4,5,6], true)) {
+                if ($trimmed === '' && in_array($col, [4, 5, 6], true)) {
                     $nums[$col] = 0;
                     continue;
                 }
 
-                if (! is_numeric($value) || (int) $value < 0 || (string)(int)$value !== $trimmed) {
+                if (! is_numeric($value) || (int) $value < 0 || (string) (int) $value !== $trimmed) {
                     $errors[] = "Row {$line}: cadre_code, total_post and mq must be non-negative integers; blank cff/em/phc cells are treated as 0.";
                     continue 2;
                 }
                 $nums[$col] = (int) $value;
             }
-            [$code,$total,$mq,$cff,$em,$phc] = [$nums[1],$nums[2],$nums[3],$nums[4],$nums[5],$nums[6]];
-            $matches = $expected->filter(fn (array $row): bool =>
+            [$code,$total,$mq,$cff,$em,$phc] = [$nums[1], $nums[2], $nums[3], $nums[4], $nums[5], $nums[6]];
+            $matches = $expected->filter(
+                fn (array $row): bool =>
                 $row['cadre_code'] === $code && $this->serialEquivalent($sl, $row['sl'])
             )->values();
 
@@ -163,21 +166,27 @@ final class AllocationSeatBreakupService
 
             $expectedRow = $matches->first();
             $entryKey = (int) $expectedRow['entry_id'];
-            if (isset($seen[$entryKey])) { $errors[] = "Row {$line}: duplicate Circular row sl={$expectedRow['sl']}, cadre_code={$code}."; continue; }
+            if (isset($seen[$entryKey])) {
+                $errors[] = "Row {$line}: duplicate Circular row sl={$expectedRow['sl']}, cadre_code={$code}.";
+                continue;
+            }
             $seen[$entryKey] = true;
 
             if ($total !== $expectedRow['total_post']) {
-                $errors[] = "Row {$line}: total_post does not exactly match current finalized Circular v{$circular['version']} for sl={$expectedRow['sl']}, cadre_code={$code}. Uploaded total_post={$total}; expected total_post={$expectedRow['total_post']}."; continue;
+                $errors[] = "Row {$line}: total_post does not exactly match current finalized Circular v{$circular['version']} for sl={$expectedRow['sl']}, cadre_code={$code}. Uploaded total_post={$total}; expected total_post={$expectedRow['total_post']}.";
+                continue;
             }
             if ($mq + $cff + $em + $phc !== $total) {
-                $errors[] = "Row {$line}: mq+cff+em+phc must equal total_post."; continue;
+                $errors[] = "Row {$line}: mq+cff+em+phc must equal total_post.";
+                continue;
             }
             if ($total < 10 && ($mq !== $total || $cff !== 0 || $em !== 0 || $phc !== 0)) {
-                $errors[] = "Row {$line}: total_post 1-9 must be 100% MQ with zero CFF/EM/PHC."; continue;
+                $errors[] = "Row {$line}: total_post 1-9 must be 100% MQ with zero CFF/EM/PHC.";
+                continue;
             }
             // Persist the authoritative Circular serial, not a normalized/lost Excel representation.
             $sl = (string) $expectedRow['sl'];
-            $rows[] = compact('sl','code','total','mq','cff','em','phc') + ['entry_id' => $expectedRow['entry_id']];
+            $rows[] = compact('sl', 'code', 'total', 'mq', 'cff', 'em', 'phc') + ['entry_id' => $expectedRow['entry_id']];
         }
         if (count($seen) !== $expected->count()) $errors[] = 'Seat Breakup must contain every active finalized Circular row exactly once.';
         $book->disconnectWorksheets();
@@ -202,6 +211,7 @@ final class AllocationSeatBreakupService
                 'event' => 'SEAT_BREAKUP_VALIDATED', 'actor_id' => $actorId,
                 'to_status' => 'validated', 'context' => ['seat_breakup_version' => $next], 'created_at' => now(),
             ]);
+
             return $version->refresh();
         });
     }
@@ -214,7 +224,7 @@ final class AllocationSeatBreakupService
                 throw ValidationException::withMessages(['seat_breakup' => 'Only a validated Seat Breakup version can be finalized.']);
             }
             $circular = $this->circular->verifiedSummary();
-            if ((int)$version->circular_version !== (int)$circular['version'] || !hash_equals((string)$version->circular_hash, (string)$circular['dataset_hash'])) {
+            if ((int) $version->circular_version !== (int) $circular['version'] || ! hash_equals((string) $version->circular_hash, (string) $circular['dataset_hash'])) {
                 throw ValidationException::withMessages(['seat_breakup' => 'Circular changed after Seat Breakup validation. Upload a new Seat Breakup.']);
             }
             $hash = $this->hasher->hash($version);
@@ -252,15 +262,16 @@ final class AllocationSeatBreakupService
                 AllocationA4Run::query()->where('status', 'a4_complete')->where('is_stale', false)->update([
                     'is_stale' => true, 'stale_reason' => $reason, 'staled_at' => now(), 'updated_at' => now(),
                 ]);
-                AllocationA5Run::query()->whereIn('status', ['validated_ok','validated_failed','finalized'])->where('is_stale', false)->update([
+                AllocationA5Run::query()->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])->where('is_stale', false)->update([
                     'is_stale' => true, 'stale_reason' => $reason, 'staled_at' => now(), 'updated_at' => now(),
                 ]);
             }
             AllocationProcessingAudit::query()->create([
                 'event' => 'SEAT_BREAKUP_FINALIZED', 'actor_id' => $actorId,
                 'from_status' => 'validated', 'to_status' => 'finalized',
-                'context' => ['seat_breakup_version' => (int)$version->version, 'dataset_hash' => $hash], 'created_at' => now(),
+                'context' => ['seat_breakup_version' => (int) $version->version, 'dataset_hash' => $hash], 'created_at' => now(),
             ]);
+
             return $version->refresh();
         });
     }
@@ -269,16 +280,17 @@ final class AllocationSeatBreakupService
     {
         $state = AllocationProcessingState::query()->firstOrCreate(['id'=>1], ['status'=>'not_started']);
         $version = $state->finalized_seat_breakup_version_id ? AllocationSeatBreakupVersion::query()->find($state->finalized_seat_breakup_version_id) : null;
-        if (!$version || (string)$version->status !== 'finalized' || !$version->dataset_hash) {
+        if (! $version || (string) $version->status !== 'finalized' || ! $version->dataset_hash) {
             throw ValidationException::withMessages(['seat_breakup' => 'A finalized/frozen Seat Breakup is required.']);
         }
         $circular = $this->circular->verifiedSummary();
-        if ((int)$version->circular_version !== (int)$circular['version'] || !hash_equals((string)$version->circular_hash, (string)$circular['dataset_hash'])) {
+        if ((int) $version->circular_version !== (int) $circular['version'] || ! hash_equals((string) $version->circular_hash, (string) $circular['dataset_hash'])) {
             throw ValidationException::withMessages(['seat_breakup' => 'SEAT_BREAKUP_CIRCULAR_MISMATCH: Finalized Circular changed. Recreate and finalize Seat Breakup.']);
         }
-        if (!hash_equals((string)$version->dataset_hash, $this->hasher->hash($version))) {
+        if (! hash_equals((string) $version->dataset_hash, $this->hasher->hash($version))) {
             throw ValidationException::withMessages(['seat_breakup' => 'SEAT_BREAKUP_HASH_MISMATCH: Finalized Seat Breakup data changed after finalization.']);
         }
+
         return $version;
     }
 
@@ -293,6 +305,7 @@ final class AllocationSeatBreakupService
         if (is_numeric($uploaded) && is_numeric($expected)) {
             return abs((float) $uploaded - (float) $expected) < 0.000000001;
         }
+
         return false;
     }
 
@@ -355,10 +368,11 @@ final class AllocationSeatBreakupService
     private function totals(AllocationSeatBreakupVersion $version): array
     {
         $q = $version->rows();
+
         return [
-            'total_rows' => (clone $q)->count(), 'total_posts' => (int)(clone $q)->sum('total_post'),
-            'mq_posts' => (int)(clone $q)->sum('mq'), 'cff_posts' => (int)(clone $q)->sum('cff'),
-            'em_posts' => (int)(clone $q)->sum('em'), 'phc_posts' => (int)(clone $q)->sum('phc'),
+            'total_rows' => (clone $q)->count(), 'total_posts' => (int) (clone $q)->sum('total_post'),
+            'mq_posts' => (int) (clone $q)->sum('mq'), 'cff_posts' => (int) (clone $q)->sum('cff'),
+            'em_posts' => (int) (clone $q)->sum('em'), 'phc_posts' => (int) (clone $q)->sum('phc'),
             'validation_summary' => ['validated' => true, 'quota_breakup_minimum_total_posts' => 10],
         ];
     }

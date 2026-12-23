@@ -106,5 +106,5 @@ final class RegistrationRowNormalizerTest extends TestCase
 
         $this->assertNull($result['attributes']['birth_date']);
     }
-    
+
 }

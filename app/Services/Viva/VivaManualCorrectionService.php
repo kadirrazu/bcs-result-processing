@@ -14,7 +14,8 @@ final class VivaManualCorrectionService
     public function __construct(
         private readonly VivaRuleConfig $rules,
         private readonly VivaAuditService $audit,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $input

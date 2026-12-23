@@ -26,6 +26,7 @@ final class AllocationResultDispositionService
     public function snapshot(AllocationA5Run $a5): array
     {
         $state = $this->ensureState($a5);
+
         return [
             'revision' => (int) $state->revision,
             'hash' => (string) $state->disposition_hash,
@@ -131,7 +132,7 @@ final class AllocationResultDispositionService
 
             $state = AllocationResultDispositionState::query()
                 ->where('allocation_a5_run_id', $a5->id)->lockForUpdate()->first()
-                ?: AllocationResultDispositionState::query()->create(['allocation_a5_run_id'=>$a5->id,'revision'=>0]);
+                ?: AllocationResultDispositionState::query()->create(['allocation_a5_run_id'=>$a5->id, 'revision'=>0]);
             $this->refreshState($a5, $state, $actorId, true);
 
             return $current;
@@ -155,7 +156,7 @@ final class AllocationResultDispositionService
         $rows = AllocationResultDisposition::query()
             ->where('allocation_a5_run_id', $a5->id)
             ->orderBy('registration_id')
-            ->get(['registration_id','status','reason','reference_no','changed_at']);
+            ->get(['registration_id', 'status', 'reason', 'reference_no', 'changed_at']);
 
         $withheld = $rows->where('status', self::WITHHELD)->count();
         $cancelled = $rows->where('status', self::CANCELLED)->count();

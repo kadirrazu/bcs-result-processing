@@ -75,12 +75,14 @@ final class MeritController extends Controller
         abort_if($examId === null, 409, 'No examination selected.');
         $run = $service->create($request->user());
         ProcessMeritGeneration::dispatch($examId, $run->id);
+
         return redirect()->route('merit.run.show', $run)->with('success', 'Merit Generation queued.');
     }
 
     public function runShow(MeritProcessingRun $run): View
     {
         $this->authorize('viewAny', MeritResult::class);
+
         return view('merit.run', compact('run'));
     }
 
@@ -88,6 +90,7 @@ final class MeritController extends Controller
     {
         $this->authorize('viewAny', MeritResult::class);
         $run->refresh();
+
         return response()->json([
             'status' => $run->status,
             'total_rows' => (int) $run->total_rows,
@@ -341,6 +344,7 @@ final class MeritController extends Controller
             ->withQueryString();
 
         $meta = MeritCadreRank::query()->where('processing_run_id', $runId)->where('cadre_code', $cadreCode)->firstOrFail();
+
         return view('merit.cadre', compact('rows', 'meta', 'runId', 'state', 'search'));
     }
 
@@ -542,6 +546,7 @@ final class MeritController extends Controller
         $this->authorize('process', MeritResult::class);
         $data = $request->validate(['confirmation' => ['required', 'string'], 'notes' => ['nullable', 'string', 'max:4000']]);
         $service->finalize($request->user(), $data['confirmation'], $data['notes'] ?? null);
+
         return redirect()->route('merit.results')->with('success', 'Merit Generation finalized successfully.');
     }
 
@@ -551,6 +556,7 @@ final class MeritController extends Controller
         $this->authorize('viewAny', MeritResult::class);
         [, $run] = $this->currentReviewableRun();
         $pdf = $report->generate($run);
+
         return response($pdf['content'], 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$pdf['filename'].'"']);
     }
 
@@ -559,10 +565,12 @@ final class MeritController extends Controller
         $this->authorize('viewAny', MeritResult::class);
         [$state, $run] = $this->currentReviewableRun();
         $data = $ties->forRun($run);
-        $dir = storage_path('app/private/merit'); File::ensureDirectoryExists($dir);
+        $dir = storage_path('app/private/merit');
+        File::ensureDirectoryExists($dir);
         $path = $dir.'/merit-tie-review-v'.$run->processing_version.'-'.now()->format('Ymd-His').'.xlsx';
         $rows = (function () use ($data) { foreach ($data['groups'] as $group) { foreach ($group['candidates'] as $row) { yield [$group['scope_label'], $group['group_no'], $row['reg'], $row['name'], $row['grand_total'], $row['written_total'], $row['preliminary_mark'], $row['dob'], $row['graduation_year'], $row['final_merit_position']]; } } })();
-        $exporter->create($path, ['Processing Version'=>$run->processing_version,'Dataset Hash'=>$state->dataset_hash,'Common Tie Groups'=>$data['summary']['common']['groups'],'General Tie Groups'=>$data['summary']['general']['groups'],'Technical Tie Groups'=>$data['summary']['technical']['groups']], ['Merit Scope','Tie Group','REG','Name','Grand Total','Written Total','Preliminary Mark','DOB','Graduation Year','Final Merit Position'], $rows);
+        $exporter->create($path, ['Processing Version'=>$run->processing_version, 'Dataset Hash'=>$state->dataset_hash, 'Common Tie Groups'=>$data['summary']['common']['groups'], 'General Tie Groups'=>$data['summary']['general']['groups'], 'Technical Tie Groups'=>$data['summary']['technical']['groups']], ['Merit Scope', 'Tie Group', 'REG', 'Name', 'Grand Total', 'Written Total', 'Preliminary Mark', 'DOB', 'Graduation Year', 'Final Merit Position'], $rows);
+
         return response()->download($path, basename($path))->deleteFileAfterSend();
     }
 
@@ -571,6 +579,7 @@ final class MeritController extends Controller
     {
         $state = MeritProcessingState::query()->first();
         abort_unless($state && ! $state->is_stale && $state->latest_run_id && in_array((string) $state->status, ['review_ready', 'finalized'], true), 409, 'Complete the current Merit Generation before Tie Review export.');
+
         return [$state, MeritProcessingRun::query()->findOrFail($state->latest_run_id)];
     }
 
@@ -579,6 +588,7 @@ final class MeritController extends Controller
     {
         $state = MeritProcessingState::query()->first();
         abort_unless($state?->status === 'finalized' && ! $state?->is_stale && $state?->latest_run_id, 409, 'Finalize the current Merit Generation before export.');
+
         return [$state, MeritProcessingRun::query()->findOrFail($state->latest_run_id)];
     }
 }

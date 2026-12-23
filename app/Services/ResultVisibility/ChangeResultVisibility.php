@@ -91,6 +91,7 @@ final class ChangeResultVisibility
             }
 
             $current->setAttribute($module->column(), ! $expectedDecoded)->save();
+
             return DecodeAudit::query()->create([
                 'examination_id' => $current->getKey(),
                 'actor_id' => $actor->getKey(),

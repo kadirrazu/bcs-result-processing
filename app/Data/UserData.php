@@ -16,7 +16,8 @@ final readonly class UserData
         public UserRole $role,
         public bool $isActive,
         public ?string $password = null,
-    ) {}
+    ) {
+    }
 
     /**
      * Build the DTO from validated request data.

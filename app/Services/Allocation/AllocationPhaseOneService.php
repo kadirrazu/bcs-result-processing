@@ -39,7 +39,8 @@ final class AllocationPhaseOneService
         private readonly AllocationInputFreezeService $inputFreeze,
         private readonly AllocationSettingsService $settings,
         private readonly AllocationRunStaleService $runStale,
-    ) {}
+    ) {
+    }
 
     /**
      * Run Phase-1 against the immutable A2 input snapshot and atomically commit
@@ -557,6 +558,7 @@ final class AllocationPhaseOneService
                 'phc_remaining' => (int) $seat['PHC'] - $phc,
             ];
         }
+
         return $rows;
     }
 
@@ -567,6 +569,7 @@ final class AllocationPhaseOneService
             $counts[$row['allocation_basis']]++;
             $counts[$row['decision_status']]++;
         }
+
         return $counts;
     }
 
@@ -652,6 +655,7 @@ final class AllocationPhaseOneService
         foreach ($rows as $row) {
             $payload[] = array_map(fn (string $field) => $row[$field] ?? null, $fields);
         }
+
         return hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }
 

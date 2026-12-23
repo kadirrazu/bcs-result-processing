@@ -16,7 +16,8 @@ final class UpdateRegistrationAction
         private readonly RegistrationQuotaResolver $quotaResolver,
         private readonly RegistrationBusinessRuleNormalizer $businessRules,
         private readonly RegistrationAuditService $auditService,
-    ) {}
+    ) {
+    }
 
     /** @param array<string, mixed> $attributes */
     public function execute(Registration $registration, array $attributes, User $actor, string $reason): Registration

@@ -14,7 +14,8 @@ final class WrittenValidationService
     public function __construct(
         private readonly WrittenSubjectConfig $subjects,
         private readonly WrittenMarkInterpreter $marks,
-    ) {}
+    ) {
+    }
 
     public function validate(int $batchId, bool $allowApprovedCorrection = false): WrittenImportBatch
     {
@@ -46,16 +47,29 @@ final class WrittenValidationService
 
             DB::connection('exam')->table('written_import_staging')->where('batch_id', $batchId)->orderBy('id')
                 ->chunkById($chunkSize, function ($rows) use (
-                    $batch, $duplicateRegs, $duplicateUsers, $knownPrs, $total, $writeChunk,
-                    &$processed, &$valid, &$warnings, &$invalid, &$identityConflicts
+                    $batch,
+                    $duplicateRegs,
+                    $duplicateUsers,
+                    $knownPrs,
+                    $total,
+                    $writeChunk,
+                    &$processed,
+                    &$valid,
+                    &$warnings,
+                    &$invalid,
+                    &$identityConflicts
                 ): void {
                     $regs = $rows->pluck('reg')->filter()->unique()->values()->all();
                     $users = $rows->pluck('user_id')->filter()->unique()->values()->all();
 
                     $registrations = ($regs === [] && $users === []) ? collect() : DB::connection('exam')->table('registrations')
                         ->where(function ($query) use ($regs, $users): void {
-                            if ($regs !== []) { $query->whereIn('reg', $regs); }
-                            if ($users !== []) { $regs !== [] ? $query->orWhereIn('user_id', $users) : $query->whereIn('user_id', $users); }
+                            if ($regs !== []) {
+                                $query->whereIn('reg', $regs);
+                            }
+                            if ($users !== []) {
+                                $regs !== [] ? $query->orWhereIn('user_id', $users) : $query->whereIn('user_id', $users);
+                            }
                         })
                         ->get(['id', 'reg', 'user_id', 'cadre_category', 'post_related_subject_code']);
                     $byReg = $registrations->keyBy('reg');
@@ -81,20 +95,25 @@ final class WrittenValidationService
                             $errors[] = 'USER must be an alphanumeric value of up to 10 characters.';
                         }
                         if ($row->reg !== null && isset($duplicateRegs[$row->reg])) {
-                            $errors[] = 'REG appears more than once in this import batch.'; $identityConflict = true;
+                            $errors[] = 'REG appears more than once in this import batch.';
+                            $identityConflict = true;
                         }
                         if ($row->user_id !== null && isset($duplicateUsers[$row->user_id])) {
-                            $errors[] = 'USER appears more than once in this import batch.'; $identityConflict = true;
+                            $errors[] = 'USER appears more than once in this import batch.';
+                            $identityConflict = true;
                         }
 
                         $regMatch = $row->reg === null ? null : $byReg->get($row->reg);
                         $userMatch = $row->user_id === null ? null : $byUser->get($row->user_id);
                         if ($regMatch === null && $userMatch === null) {
-                            $errors[] = 'No registration matches this REG and USER.'; $identityConflict = true;
+                            $errors[] = 'No registration matches this REG and USER.';
+                            $identityConflict = true;
                         } elseif ($regMatch === null || $userMatch === null || (int) $regMatch->id !== (int) $userMatch->id) {
-                            $errors[] = 'REG and USER do not identify the same registered candidate.'; $identityConflict = true;
+                            $errors[] = 'REG and USER do not identify the same registered candidate.';
+                            $identityConflict = true;
                         } elseif ((string) $regMatch->user_id !== (string) $row->user_id || (string) $userMatch->reg !== (string) $row->reg) {
-                            $errors[] = 'REG and USER identity mismatch.'; $identityConflict = true;
+                            $errors[] = 'REG and USER identity mismatch.';
+                            $identityConflict = true;
                         } else {
                             $registrationId = (int) $regMatch->id;
                             $category = (int) $regMatch->cadre_category;
@@ -107,14 +126,20 @@ final class WrittenValidationService
                         $rawPayload = json_decode((string) $row->raw_payload, true) ?: [];
                         $normalized = [];
                         foreach (array_keys($this->subjects->subjects()) as $subjectCode) {
-                            if ($subjectCode === 'PRS') { continue; }
+                            if ($subjectCode === 'PRS') {
+                                continue;
+                            }
                             $cell = $this->marks->interpret($rawPayload['s'.$subjectCode.'_mark'] ?? null, $this->subjects->fullMark($subjectCode));
                             $normalized[$subjectCode] = $cell;
-                            if ($cell['error'] !== null) { $errors[] = "Subject {$subjectCode}: {$cell['error']}"; }
+                            if ($cell['error'] !== null) {
+                                $errors[] = "Subject {$subjectCode}: {$cell['error']}";
+                            }
                         }
                         $prsCell = $this->marks->interpret($rawPayload['prs_mark'] ?? null, $this->subjects->fullMark('PRS'));
                         $normalized['PRS'] = $prsCell;
-                        if ($prsCell['error'] !== null) { $errors[] = 'PRS: '.$prsCell['error']; }
+                        if ($prsCell['error'] !== null) {
+                            $errors[] = 'PRS: '.$prsCell['error'];
+                        }
 
                         if ($category !== null) {
                             $applicable = $this->applicableSubjects($category);
@@ -134,15 +159,22 @@ final class WrittenValidationService
                             $technicalApplies = in_array($category, [2, 3], true);
                             $prsCode = $this->normalizeCode($row->prs_code);
                             if ($technicalApplies) {
-                                if ($expectedPrs === null) { $errors[] = 'Registration has no post-related subject code for Technical-track evaluation.'; }
-                                if ($prsCode === null) { $errors[] = 'PRS code is required for Technical-track evaluation.'; }
-                                elseif (! isset($knownPrs[$prsCode])) { $errors[] = "PRS code {$prsCode} is not an active post-related subject."; }
-                                elseif ($expectedPrs !== null && $prsCode !== $expectedPrs) {
+                                if ($expectedPrs === null) {
+                                    $errors[] = 'Registration has no post-related subject code for Technical-track evaluation.';
+                                }
+                                if ($prsCode === null) {
+                                    $errors[] = 'PRS code is required for Technical-track evaluation.';
+                                } elseif (! isset($knownPrs[$prsCode])) {
+                                    $errors[] = "PRS code {$prsCode} is not an active post-related subject.";
+                                } elseif ($expectedPrs !== null && $prsCode !== $expectedPrs) {
                                     $rowWarnings[] = "PRS_MISMATCH: imported {$prsCode}, registration expects {$expectedPrs}.";
                                 }
                             } elseif ($prsCode !== null) {
-                                if (! isset($knownPrs[$prsCode])) { $errors[] = "PRS code {$prsCode} is not an active post-related subject."; }
-                                else { $rowWarnings[] = "OUT_OF_TRACK_PRS_CODE:{$prsCode}: PRS code exists for a General-only candidate."; }
+                                if (! isset($knownPrs[$prsCode])) {
+                                    $errors[] = "PRS code {$prsCode} is not an active post-related subject.";
+                                } else {
+                                    $rowWarnings[] = "OUT_OF_TRACK_PRS_CODE:{$prsCode}: PRS code exists for a General-only candidate.";
+                                }
                             }
 
                             $this->appendHighMarkWarnings($normalized, $applicable, $rowWarnings);
@@ -151,13 +183,18 @@ final class WrittenValidationService
                         $rowWarnings = array_values(array_unique($rowWarnings));
                         $errors = array_values(array_unique($errors));
                         if ($identityConflict) {
-                            $status = 'identity_conflict'; $identityConflicts++; $invalid++;
+                            $status = 'identity_conflict';
+                            $identityConflicts++;
+                            $invalid++;
                         } elseif ($errors !== []) {
-                            $status = 'invalid'; $invalid++;
+                            $status = 'invalid';
+                            $invalid++;
                         } elseif ($rowWarnings !== []) {
-                            $status = 'warning'; $warnings++;
+                            $status = 'warning';
+                            $warnings++;
                         } else {
-                            $status = 'valid'; $valid++;
+                            $status = 'valid';
+                            $valid++;
                         }
 
                         $updates[] = [
@@ -204,6 +241,7 @@ final class WrittenValidationService
                 'warning_rows' => $warnings, 'invalid_rows' => $invalid, 'identity_conflict_rows' => $identityConflicts,
                 'progress_percent' => 100, 'validated_at' => now(), 'finished_at' => now(),
             ]);
+
             return $batch->refresh();
         } catch (Throwable $exception) {
             $batch->update(['status' => 'failed', 'failure_message' => mb_substr($exception->getMessage(), 0, 65000), 'finished_at' => now()]);
@@ -227,7 +265,9 @@ final class WrittenValidationService
     {
         $combined = $this->subjects->combined008009();
         foreach ($applicable as $subjectCode) {
-            if (in_array($subjectCode, $combined, true)) { continue; }
+            if (in_array($subjectCode, $combined, true)) {
+                continue;
+            }
             $cell = $normalized[$subjectCode] ?? null;
             if (($cell['kind'] ?? null) === 'numeric' && (float) $cell['actual_mark'] >= $this->subjects->highMarkThreshold($subjectCode)) {
                 $warnings[] = sprintf('HIGH_MARK_REVIEW:%s: %.2f/%.2f meets or exceeds %.2f%%.', $subjectCode, $cell['actual_mark'], $this->subjects->fullMark($subjectCode), (float) config('written.high_mark_review_percent', 75));
@@ -235,7 +275,8 @@ final class WrittenValidationService
         }
 
         if (count(array_intersect($combined, $applicable)) === count($combined)) {
-            $a = $normalized[$combined[0]] ?? null; $b = $normalized[$combined[1]] ?? null;
+            $a = $normalized[$combined[0]] ?? null;
+            $b = $normalized[$combined[1]] ?? null;
             if (($a['kind'] ?? null) === 'numeric' && ($b['kind'] ?? null) === 'numeric') {
                 $actual = (float) $a['actual_mark'] + (float) $b['actual_mark'];
                 $full = $this->subjects->fullMark($combined[0]) + $this->subjects->fullMark($combined[1]);
@@ -250,7 +291,10 @@ final class WrittenValidationService
     private function normalizeCode(mixed $value): ?string
     {
         $value = strtoupper(trim((string) ($value ?? '')));
-        if (str_ends_with($value, '.0') && preg_match('/^\d+\.0$/', $value) === 1) { $value = substr($value, 0, -2); }
+        if (str_ends_with($value, '.0') && preg_match('/^\d+\.0$/', $value) === 1) {
+            $value = substr($value, 0, -2);
+        }
+
         return $value === '' ? null : $value;
     }
 }

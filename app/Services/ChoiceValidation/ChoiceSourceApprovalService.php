@@ -15,7 +15,8 @@ final class ChoiceSourceApprovalService
     public function __construct(
         private readonly ChoiceColumnResolver $columns,
         private readonly \App\Services\Dependencies\DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     /**
      * Approve every currently valid, not-yet-approved staging row.

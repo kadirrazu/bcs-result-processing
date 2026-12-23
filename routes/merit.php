@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\MeritController;
+use App\Http\Controllers\MeritRankingSettingsController;
 use App\Http\Middleware\ConfigureExaminationConnection;
 use App\Http\Middleware\EnsureExaminationSelected;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnection::class])->prefix('merit')->name('merit.')->group(function () {
     Route::get('/', [MeritController::class, 'index'])->name('index');
+    Route::get('/settings', [MeritRankingSettingsController::class, 'show'])->name('settings');
+    Route::put('/settings', [MeritRankingSettingsController::class, 'update'])->name('settings.update');
     Route::post('/generate', [MeritController::class, 'start'])->name('generate');
     Route::get('/runs/{run}', [MeritController::class, 'runShow'])->name('run.show');
     Route::get('/runs/{run}/status', [MeritController::class, 'runStatus'])->name('run.status');

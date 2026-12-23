@@ -22,7 +22,9 @@ use App\Services\Allocation\AllocationA6ReadinessService;
 /** Lightweight current-examination operational overview. */
 final class ExaminationOverviewService
 {
-    public function __construct(private readonly AllocationA6ReadinessService $a6Readiness) {}
+    public function __construct(private readonly AllocationA6ReadinessService $a6Readiness)
+    {
+    }
 
     /** @return array<string,mixed> */
     public function build(): array
@@ -110,6 +112,7 @@ final class ExaminationOverviewService
     private function module(string $name, string $route, string $status, bool $stale, array $stats): array
     {
         $statusKey = $stale ? 'stale' : strtolower($status);
+
         return [
             'name' => $name,
             'route' => $route,
@@ -130,6 +133,7 @@ final class ExaminationOverviewService
 
         $status = $state->status ?? 'not_started';
         $raw = $status instanceof \BackedEnum ? (string) $status->value : (string) $status;
+
         return $this->module($name, $route, $raw ?: 'not_started', (bool) ($state->is_stale ?? false), $stats);
     }
 
@@ -137,6 +141,7 @@ final class ExaminationOverviewService
     private function summary(?array $summary, string $preferred): array
     {
         $summary ??= [];
+
         return isset($summary[$preferred]) && is_array($summary[$preferred]) ? $summary[$preferred] : $summary;
     }
 
@@ -251,6 +256,7 @@ final class ExaminationOverviewService
             $out[$label] = $value;
             if (count($out) >= 14) break;
         }
+
         return $out;
     }
 
@@ -264,6 +270,7 @@ final class ExaminationOverviewService
         if ($status === 'stale' || str_contains($status, 'fail') || str_contains($status, 'blocked')) return 'danger';
         if (str_contains($status, 'final') || str_contains($status, 'complete') || str_contains($status, 'ready') || $status === 'data_available') return 'success';
         if ($status === 'not_started' || str_contains($status, 'draft')) return 'secondary';
+
         return 'warning';
     }
 }

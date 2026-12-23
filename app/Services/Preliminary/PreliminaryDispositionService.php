@@ -12,7 +12,9 @@ use RuntimeException;
 /** Applies an optional, audited Preliminary-phase disposition without changing source marks. */
 final class PreliminaryDispositionService
 {
-    public function __construct(private readonly PreliminaryAuditService $audit) {}
+    public function __construct(private readonly PreliminaryAuditService $audit)
+    {
+    }
 
     public function update(PreliminaryResult $result, string $status, string $reason, User $actor): PreliminaryResult
     {
@@ -32,7 +34,8 @@ final class PreliminaryDispositionService
         }
 
         $state = PreliminaryProcessingState::query()->firstOrCreate(
-            ['id' => 1], ['status' => PreliminaryProcessingStatus::NotStarted->value]
+            ['id' => 1],
+            ['status' => PreliminaryProcessingStatus::NotStarted->value]
         );
         $beforeState = $state->status instanceof \BackedEnum ? $state->status->value : (string) $state->status;
         $timestamp = now();
@@ -75,12 +78,18 @@ final class PreliminaryDispositionService
         });
 
         $this->audit->record(
-            'PRELIMINARY_CANDIDATE_DISPOSITION_CHANGED', $actor, $beforeState,
-            PreliminaryProcessingStatus::Reopened->value, $reason,
+            'PRELIMINARY_CANDIDATE_DISPOSITION_CHANGED',
+            $actor,
+            $beforeState,
+            PreliminaryProcessingStatus::Reopened->value,
+            $reason,
             ['reg' => $result->reg, 'user_id' => $result->user_id, 'status_before' => $current, 'status_after' => $status,
                 'registration_status' => $registrationStatus, 'processing_eligible' => $status === 'active'],
-            ['candidate_status' => $current], ['candidate_status' => $status],
-            batchId: $result->source_batch_id, registrationId: $result->registration_id, preliminaryResultId: $result->id,
+            ['candidate_status' => $current],
+            ['candidate_status' => $status],
+            batchId: $result->source_batch_id,
+            registrationId: $result->registration_id,
+            preliminaryResultId: $result->id,
         );
 
         return $result->refresh();

@@ -8,7 +8,9 @@ use Illuminate\Validation\ValidationException;
 
 final class MeritFinalizedDatasetService
 {
-    public function __construct(private readonly MeritDatasetHasher $hasher) {}
+    public function __construct(private readonly MeritDatasetHasher $hasher)
+    {
+    }
 
     public function verifiedFinalizationRun(): MeritFinalizationRun
     {

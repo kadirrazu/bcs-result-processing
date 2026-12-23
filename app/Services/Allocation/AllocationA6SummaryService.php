@@ -17,7 +17,9 @@ use RuntimeException;
  */
 final class AllocationA6SummaryService
 {
-    public function __construct(private readonly AllocationA6ReportService $reports) {}
+    public function __construct(private readonly AllocationA6ReportService $reports)
+    {
+    }
 
     /** @return Collection<int,array<string,mixed>> */
     public function rows(AllocationA5Run $a5): Collection
@@ -37,9 +39,9 @@ final class AllocationA6SummaryService
         $abbreviations = $this->reports->abbreviations($capacities->pluck('cadre_code'));
         $dispositionCounts = AllocationResultDisposition::query()
             ->where('allocation_a5_run_id', (int) $a5->id)
-            ->whereIn('status', ['WITHHELD','CANCELLED'])
+            ->whereIn('status', ['WITHHELD', 'CANCELLED'])
             ->selectRaw('cadre_code, status, COUNT(*) as aggregate')
-            ->groupBy('cadre_code','status')->get()->groupBy('cadre_code');
+            ->groupBy('cadre_code', 'status')->get()->groupBy('cadre_code');
 
         return $capacities->map(function ($capacity) use ($entries, $ledgers, $abbreviations, $dispositionCounts): array {
             $entryId = (int) $capacity->circular_entry_id;
@@ -68,8 +70,8 @@ final class AllocationA6SummaryService
 
             $meritCapacity = (int) $ledger->merit_capacity;
             $meritAllocated = (int) $ledger->mq_occupied;
-            $withheld = (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status','WITHHELD'))->aggregate;
-            $cancelled = (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status','CANCELLED'))->aggregate;
+            $withheld = (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status', 'WITHHELD'))->aggregate;
+            $cancelled = (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status', 'CANCELLED'))->aggregate;
 
             return [
                 'group_rank' => $groupRank,
@@ -127,12 +129,12 @@ final class AllocationA6SummaryService
     public function totals(Collection $rows): array
     {
         $numeric = [
-            'total_post','total_allocated','total_vacant','withheld_count','cancelled_count','published_active',
-            'mq_post','converted_in','merit_capacity','merit_allocated','merit_rest',
-            'cff_post','cff_allocated','cff_converted','cff_rest',
-            'em_post','em_allocated','em_converted','em_rest',
-            'phc_post','phc_allocated','phc_converted','phc_rest',
-            'nm_allocations','shifted_allocations','quota_to_merit',
+            'total_post', 'total_allocated', 'total_vacant', 'withheld_count', 'cancelled_count', 'published_active',
+            'mq_post', 'converted_in', 'merit_capacity', 'merit_allocated', 'merit_rest',
+            'cff_post', 'cff_allocated', 'cff_converted', 'cff_rest',
+            'em_post', 'em_allocated', 'em_converted', 'em_rest',
+            'phc_post', 'phc_allocated', 'phc_converted', 'phc_rest',
+            'nm_allocations', 'shifted_allocations', 'quota_to_merit',
         ];
 
         return collect($numeric)->mapWithKeys(
@@ -145,8 +147,8 @@ final class AllocationA6SummaryService
     public function shortExcelHeaders(): array
     {
         return [
-            'Category','SL','Cadre Code','Cadre Abbreviation','Cadre Name','Post Name',
-            'Total Post','Total Allocated','Withheld','Cancelled','Published Active','Total Vacant',
+            'Category', 'SL', 'Cadre Code', 'Cadre Abbreviation', 'Cadre Name', 'Post Name',
+            'Total Post', 'Total Allocated', 'Withheld', 'Cancelled', 'Published Active', 'Total Vacant',
         ];
     }
 
@@ -163,13 +165,13 @@ final class AllocationA6SummaryService
     public function excelHeaders(): array
     {
         return [
-            'Category','SL','Cadre Code','Cadre Abbreviation','Cadre Name','Post Name',
-            'Total Post','Total Allocated','Withheld','Cancelled','Published Active','Total Vacant',
-            'Merit Pool - Original MQ Post','Merit Pool - NM Converted In','Merit Pool - Capacity','Merit Pool - Allocated','Merit Pool - Rest',
-            'CFF - Post','CFF - Allocated','CFF - NM Converted','CFF - Rest',
-            'EM - Post','EM - Allocated','EM - NM Converted','EM - Rest',
-            'PHC - Post','PHC - Allocated','PHC - NM Converted','PHC - Rest',
-            'Phase-2 - NM Allocations','Phase-2 - Shifted','Phase-2 - Quota to Merit',
+            'Category', 'SL', 'Cadre Code', 'Cadre Abbreviation', 'Cadre Name', 'Post Name',
+            'Total Post', 'Total Allocated', 'Withheld', 'Cancelled', 'Published Active', 'Total Vacant',
+            'Merit Pool - Original MQ Post', 'Merit Pool - NM Converted In', 'Merit Pool - Capacity', 'Merit Pool - Allocated', 'Merit Pool - Rest',
+            'CFF - Post', 'CFF - Allocated', 'CFF - NM Converted', 'CFF - Rest',
+            'EM - Post', 'EM - Allocated', 'EM - NM Converted', 'EM - Rest',
+            'PHC - Post', 'PHC - Allocated', 'PHC - NM Converted', 'PHC - Rest',
+            'Phase-2 - NM Allocations', 'Phase-2 - Shifted', 'Phase-2 - Quota to Merit',
         ];
     }
 

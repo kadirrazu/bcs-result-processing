@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         $schema = Schema::connection('exam');
@@ -68,11 +67,11 @@ return new class extends Migration
             $table->string('status_reason', 80)->nullable()->index();
             $table->timestamp('processed_at')->index();
             $table->timestamps();
-            $table->unique(['processing_run_id','registration_id'], 'merit_run_reg_uq');
-            $table->unique(['processing_run_id','common_merit_position'], 'merit_run_common_uq');
-            $table->unique(['processing_run_id','general_merit_position'], 'merit_run_general_uq');
-            $table->unique(['processing_run_id','technical_merit_position'], 'merit_run_tech_uq');
-            $table->foreign('processing_run_id','merit_result_run_fk')->references('id')->on('merit_processing_runs')->cascadeOnDelete();
+            $table->unique(['processing_run_id', 'registration_id'], 'merit_run_reg_uq');
+            $table->unique(['processing_run_id', 'common_merit_position'], 'merit_run_common_uq');
+            $table->unique(['processing_run_id', 'general_merit_position'], 'merit_run_general_uq');
+            $table->unique(['processing_run_id', 'technical_merit_position'], 'merit_run_tech_uq');
+            $table->foreign('processing_run_id', 'merit_result_run_fk')->references('id')->on('merit_processing_runs')->cascadeOnDelete();
         });
 
         $schema->create('merit_cadre_ranks', function (Blueprint $table): void {
@@ -90,11 +89,11 @@ return new class extends Migration
             $table->unsignedInteger('choice_position')->index();
             $table->string('qualification_basis', 80)->default('VALIDATED_CHOICE_AND_CIRCULAR_ELIGIBILITY');
             $table->timestamp('created_at')->useCurrent();
-            $table->unique(['processing_run_id','cadre_code','registration_id'], 'merit_cadre_reg_uq');
-            $table->unique(['processing_run_id','cadre_code','cadre_merit_position'], 'merit_cadre_rank_uq');
-            $table->index(['processing_run_id','cadre_code','source_merit_position'], 'merit_cadre_source_idx');
-            $table->foreign('processing_run_id','merit_cadre_run_fk')->references('id')->on('merit_processing_runs')->cascadeOnDelete();
-            $table->foreign('merit_result_id','merit_cadre_result_fk')->references('id')->on('merit_results')->cascadeOnDelete();
+            $table->unique(['processing_run_id', 'cadre_code', 'registration_id'], 'merit_cadre_reg_uq');
+            $table->unique(['processing_run_id', 'cadre_code', 'cadre_merit_position'], 'merit_cadre_rank_uq');
+            $table->index(['processing_run_id', 'cadre_code', 'source_merit_position'], 'merit_cadre_source_idx');
+            $table->foreign('processing_run_id', 'merit_cadre_run_fk')->references('id')->on('merit_processing_runs')->cascadeOnDelete();
+            $table->foreign('merit_result_id', 'merit_cadre_result_fk')->references('id')->on('merit_results')->cascadeOnDelete();
         });
 
         $schema->create('merit_finalization_runs', function (Blueprint $table): void {
@@ -109,7 +108,7 @@ return new class extends Migration
             $table->timestamp('finalized_at')->index();
             $table->text('notes')->nullable();
             $table->timestamps();
-            $table->foreign('processing_run_id','merit_final_run_fk')->references('id')->on('merit_processing_runs')->restrictOnDelete();
+            $table->foreign('processing_run_id', 'merit_final_run_fk')->references('id')->on('merit_processing_runs')->restrictOnDelete();
         });
 
         $schema->create('merit_processing_audits', function (Blueprint $table): void {

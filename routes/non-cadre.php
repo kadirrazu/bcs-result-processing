@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\AllocationHistoricalSourceReportController;
+use App\Http\Controllers\MeritRankingSettingsController;
+use App\Http\Controllers\NonCadre\NonCadreMeritController;
 use App\Http\Controllers\NonCadre\Circular\NonCadreCircularController;
 use App\Http\Controllers\NonCadre\Choice\NonCadreChoiceController;
 use App\Http\Controllers\NonCadre\Allocation\NonCadreAllocationController;
@@ -13,6 +16,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnection::class])
     ->prefix('non-cadre')->name('non-cadre.')->group(function (): void {
         Route::get('/', [NonCadreController::class, 'index'])->name('index');
+        Route::get('/merit', NonCadreMeritController::class)->name('merit.index');
+        Route::get('/merit/settings', [MeritRankingSettingsController::class, 'show'])->name('merit.settings');
+        Route::put('/merit/settings', [MeritRankingSettingsController::class, 'update'])->name('merit.settings.update');
         Route::prefix('circular')->name('circular.')->group(function (): void {
             Route::get('/', [NonCadreCircularController::class, 'index'])->name('index');
             Route::get('/template', [NonCadreCircularController::class, 'template'])->name('template');
@@ -55,19 +61,20 @@ Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnect
         });
         Route::prefix('reporting')->name('reporting.')->group(function (): void {
             Route::get('/', [NonCadreReportingController::class, 'index'])->name('index');
+            Route::get('/historical-sources', AllocationHistoricalSourceReportController::class)->name('historical-sources');
             Route::get('/candidates', [NonCadreReportingController::class, 'candidates'])->name('candidates');
             Route::get('/candidates/{reg}', [NonCadreReportingController::class, 'candidate'])->name('candidate');
-            Route::get('/{mode}/common-merit', [NonCadreReportingController::class, 'common'])->whereIn('mode', ['verification','booklet'])->name('common');
-            Route::post('/{mode}/common-merit/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification','booklet'])->defaults('scope', 'common')->name('common.pdf');
+            Route::get('/{mode}/common-merit', [NonCadreReportingController::class, 'common'])->whereIn('mode', ['verification', 'booklet'])->name('common');
+            Route::post('/{mode}/common-merit/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification', 'booklet'])->defaults('scope', 'common')->name('common.pdf');
             Route::get('/verification/post-serial-merit', [NonCadreReportingController::class, 'serialMerit'])->name('serial-merit');
             Route::post('/verification/post-serial-merit/pdf', [NonCadreReportingController::class, 'queuePdf'])->defaults('mode', 'verification')->defaults('scope', 'serial-merit')->name('serial-merit.pdf');
-            Route::get('/{mode}/posts', [NonCadreReportingController::class, 'posts'])->whereIn('mode', ['verification','booklet'])->name('posts');
-            Route::post('/{mode}/posts/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification','booklet'])->defaults('scope', 'posts')->name('posts.pdf');
-            Route::get('/{mode}/posts/{postCode}/allocated', [NonCadreReportingController::class, 'postAllocated'])->whereIn('mode', ['verification','booklet'])->name('post.allocated');
-            Route::post('/{mode}/posts/{postCode}/allocated/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification','booklet'])->defaults('scope', 'post-allocated')->name('post.allocated.pdf');
-            Route::get('/{mode}/posts/{postCode}', [NonCadreReportingController::class, 'post'])->whereIn('mode', ['verification','booklet'])->name('post');
-            Route::post('/{mode}/posts/{postCode}/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification','booklet'])->defaults('scope', 'post')->name('post.pdf');
-            Route::post('/exports/candidates/{scope}/{format}', [NonCadreReportingController::class, 'candidateExport'])->whereIn('scope', ['eligible','allocated'])->whereIn('format', ['xlsx','dbf'])->name('exports.candidates');
+            Route::get('/{mode}/posts', [NonCadreReportingController::class, 'posts'])->whereIn('mode', ['verification', 'booklet'])->name('posts');
+            Route::post('/{mode}/posts/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification', 'booklet'])->defaults('scope', 'posts')->name('posts.pdf');
+            Route::get('/{mode}/posts/{postCode}/allocated', [NonCadreReportingController::class, 'postAllocated'])->whereIn('mode', ['verification', 'booklet'])->name('post.allocated');
+            Route::post('/{mode}/posts/{postCode}/allocated/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification', 'booklet'])->defaults('scope', 'post-allocated')->name('post.allocated.pdf');
+            Route::get('/{mode}/posts/{postCode}', [NonCadreReportingController::class, 'post'])->whereIn('mode', ['verification', 'booklet'])->name('post');
+            Route::post('/{mode}/posts/{postCode}/pdf', [NonCadreReportingController::class, 'queuePdf'])->whereIn('mode', ['verification', 'booklet'])->defaults('scope', 'post')->name('post.pdf');
+            Route::post('/exports/candidates/{scope}/{format}', [NonCadreReportingController::class, 'candidateExport'])->whereIn('scope', ['eligible', 'allocated'])->whereIn('format', ['xlsx', 'dbf'])->name('exports.candidates');
             Route::post('/exports/txt', [NonCadreReportingController::class, 'txt'])->name('exports.txt');
             Route::get('/docx', [NonCadreReportingController::class, 'docx'])->name('docx');
             Route::get('/docx/sample-template', [NonCadreReportingController::class, 'downloadDocxSample'])->name('docx.sample');

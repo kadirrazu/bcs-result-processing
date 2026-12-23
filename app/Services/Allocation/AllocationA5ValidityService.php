@@ -27,7 +27,9 @@ use RuntimeException;
  */
 final class AllocationA5ValidityService
 {
-    public function __construct(private readonly CircularFinalizedDatasetService $circular) {}
+    public function __construct(private readonly CircularFinalizedDatasetService $circular)
+    {
+    }
 
     /** @param null|callable(string,int,string,int,int):void $progress */
     public function process(AllocationA5Run $run, ?callable $progress = null): AllocationA5Run
@@ -104,8 +106,17 @@ final class AllocationA5ValidityService
         $status = ($failed === 0 && $capacityFailed === 0) ? 'validated_ok' : 'validated_failed';
 
         DB::connection('exam')->transaction(function () use (
-            $run, $candidateRows, $capacityRows, $registrationHash, $candidateHash, $capacityHash,
-            $allocated, $passed, $failed, $capacityFailed, $status
+            $run,
+            $candidateRows,
+            $capacityRows,
+            $registrationHash,
+            $candidateHash,
+            $capacityHash,
+            $allocated,
+            $passed,
+            $failed,
+            $capacityFailed,
+            $status
         ): void {
             $locked = AllocationA5Run::query()->whereKey($run->id)->lockForUpdate()->firstOrFail();
             AllocationA5CandidateResult::query()->where('allocation_a5_run_id', $locked->id)->delete();
@@ -199,6 +210,7 @@ final class AllocationA5ValidityService
                 'context' => ['allocation_a5_run_id' => (int) $locked->id, 'version' => (int) $locked->version],
                 'created_at' => now(),
             ]);
+
             return $locked->refresh();
         });
     }
@@ -240,7 +252,7 @@ final class AllocationA5ValidityService
                 if ($allowedB === [] || $allowedP === []) {
                     $technicalStatus = 'FAIL';
                     $reasons[] = 'CIRCULAR_ELIGIBILITY_RULE_MISSING';
-                } elseif (! in_array($categoryCode, ['TT','GT'], true)) {
+                } elseif (! in_array($categoryCode, ['TT', 'GT'], true)) {
                     $technicalStatus = 'FAIL';
                     $reasons[] = 'TECHNICAL_ELIGIBILITY_MISMATCH';
                 } elseif ($bStatus === 'PASS' && $prsStatus === 'PASS') {
@@ -256,6 +268,7 @@ final class AllocationA5ValidityService
         }
 
         $reasons = array_values(array_unique($reasons));
+
         return [
             'allocation_a4_result_id' => (int) $result->id,
             'registration_id' => (int) $result->registration_id,
@@ -320,6 +333,7 @@ final class AllocationA5ValidityService
                 'reason_code' => $status === 'FAIL' ? 'CADRE_SEAT_LIMIT_EXCEEDED' : null,
             ];
         }
+
         return [$rows, $failed];
     }
 
@@ -335,6 +349,7 @@ final class AllocationA5ValidityService
     {
         $rows = $allocated->map(function ($result) use ($registrations): array {
             $r = $registrations->get((int) $result->registration_id);
+
             return [
                 'registration_id' => (int) $result->registration_id,
                 'reg' => (string) $result->reg,
@@ -346,6 +361,7 @@ final class AllocationA5ValidityService
                 'has_phc_quota' => (bool) ($r?->has_phc_quota ?? false),
             ];
         })->values()->all();
+
         return hash('sha256', json_encode($rows, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
     }
 

@@ -60,7 +60,8 @@ final class AllocationA6ExportService
         private readonly ReportExportFileStore $files,
         private readonly SpreadsheetReportWriter $spreadsheets,
         private readonly ExaminationContext $context,
-    ) {}
+    ) {
+    }
 
     public function consolidatedTxt(
         AllocationA5Run $a5,
@@ -291,7 +292,7 @@ final class AllocationA6ExportService
         ?string $examName,
         ?callable $progress,
     ): array {
-        $scope = in_array($scope, ['tabulation_eligible','allocated','cadre'], true) ? $scope : 'tabulation_eligible';
+        $scope = in_array($scope, ['tabulation_eligible', 'allocated', 'cadre'], true) ? $scope : 'tabulation_eligible';
         if ($scope === 'cadre' && ! $cadreCode) {
             throw new RuntimeException('Cadre code is required.');
         }
@@ -346,6 +347,7 @@ final class AllocationA6ExportService
         );
 
         $suffix = $scope === 'cadre' ? 'cadre-'.$cadreCode : str_replace('_', '-', $scope);
+
         return [$path, $this->timestampedDownloadName($this->examSlug($examName).'-'.$suffix, 'xlsx')];
     }
 
@@ -362,6 +364,7 @@ final class AllocationA6ExportService
         $registrationChoices = $choices->mapWithKeys(function ($choice) use ($sourceItems): array {
             $codes = $sourceItems->get((int) $choice->choice_source_id, collect())
                 ->pluck('choice_code')->filter(fn ($value) => filled($value))->values()->all();
+
             return [(int) $choice->registration_id => $codes];
         });
 
@@ -569,6 +572,7 @@ final class AllocationA6ExportService
     {
         $registrations = $this->coded ? array_fill(0, count($regs), ResultVisibilityModule::MASK) : array_map('strval', $regs);
         $chunks = array_chunk(array_values($registrations), $perLine);
+
         return implode("\n", array_map(fn ($chunk) => implode($separator, $chunk), $chunks));
     }
 
@@ -582,6 +586,7 @@ final class AllocationA6ExportService
     {
         $directory = storage_path('app/private/allocation-a6-exports');
         File::ensureDirectoryExists($directory);
+
         return $directory.DIRECTORY_SEPARATOR.uniqid('a6-', true).'.'.$extension;
     }
 
@@ -615,6 +620,7 @@ final class AllocationA6ExportService
         if ($value instanceof UnitEnum) {
             return $value->name;
         }
+
         return $value;
     }
 }

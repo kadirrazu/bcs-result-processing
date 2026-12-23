@@ -26,7 +26,8 @@ final class AllocationA6DbfExportService
         private readonly FinalAllocationReadyChoiceService $finalChoices,
         private readonly DbfReportWriter $writer,
         private readonly ExaminationContext $context,
-    ) {}
+    ) {
+    }
 
     /** @return array{0:string,1:string} */
     public function export(
@@ -72,6 +73,7 @@ final class AllocationA6DbfExportService
         );
 
         $base = $this->examSlug($examName).'-'.($scope === 'tabulated' ? 'tabulated' : 'allocated');
+
         return [$outputPath, $base.'-'.now()->format('Ymd-His').'.dbf'];
     }
 
@@ -226,6 +228,7 @@ final class AllocationA6DbfExportService
         if ($value instanceof BackedEnum) {
             return strtoupper((string) $value->value);
         }
+
         return strtoupper(trim((string) ($value ?? '')));
     }
 

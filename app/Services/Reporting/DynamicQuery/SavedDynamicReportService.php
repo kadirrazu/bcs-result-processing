@@ -10,7 +10,9 @@ use Illuminate\Validation\ValidationException;
 
 final class SavedDynamicReportService
 {
-    public function __construct(private readonly SemanticFieldRegistry $registry) {}
+    public function __construct(private readonly SemanticFieldRegistry $registry)
+    {
+    }
 
     /** @return array<int,array<string,mixed>> */
     public function list(): array
@@ -215,6 +217,7 @@ final class SavedDynamicReportService
             $meta = $this->registry->get($id);
             if ($meta[$capability] ?? false) $approved[] = $id;
         }
+
         return array_slice($approved, 0, (int) config('dynamic-reports.max_selected_fields', 30));
     }
 
@@ -224,6 +227,7 @@ final class SavedDynamicReportService
         if ($conditions === []) return ['boolean' => 'and', 'rules' => []];
         if (array_is_list($conditions)) $conditions = ['boolean' => 'and', 'rules' => $conditions];
         $nodes = 0;
+
         return $this->canonicalConditionGroup($conditions, 0, $nodes);
     }
 
@@ -254,6 +258,7 @@ final class SavedDynamicReportService
                 'value' => $rule['value'] ?? null, 'value2' => $rule['value2'] ?? null,
             ];
         }
+
         return $out;
     }
 
@@ -266,6 +271,7 @@ final class SavedDynamicReportService
             $label = mb_substr(trim((string) $label), 0, 120);
             if ($label !== '') $out[(string) $fieldId] = $label;
         }
+
         return $out;
     }
 
@@ -278,12 +284,14 @@ final class SavedDynamicReportService
     private function previewSize(int $size): int
     {
         $allowed = array_map('intval', (array) config('dynamic-reports.preview_sizes', [5, 10, 20, 50, 100]));
+
         return in_array($size, $allowed, true) ? $size : (int) config('dynamic-reports.default_preview_size', 10);
     }
 
     private function nullableTrim(?string $value): ?string
     {
         $value = trim((string) $value);
+
         return $value === '' ? null : $value;
     }
 }

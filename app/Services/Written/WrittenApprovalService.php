@@ -12,7 +12,9 @@ use Throwable;
 /** Merges valid/warning Written staging rows and subject facts into production. */
 final class WrittenApprovalService
 {
-    public function __construct(private readonly WrittenSubjectConfig $subjects) {}
+    public function __construct(private readonly WrittenSubjectConfig $subjects)
+    {
+    }
 
     public function approve(int $batchId, int $approvedBy): WrittenImportBatch
     {
@@ -50,7 +52,9 @@ final class WrittenApprovalService
 
                     foreach ($rows as $row) {
                         $registration = $registrations->get((int) $row->registration_id);
-                        if ($registration === null) { continue; }
+                        if ($registration === null) {
+                            continue;
+                        }
                         $resultPayload[] = [
                             'registration_id' => (int) $row->registration_id,
                             'user_id' => (string) $row->user_id,
@@ -103,7 +107,9 @@ final class WrittenApprovalService
                         $markPayload = [];
                         foreach ($rows as $row) {
                             $writtenResult = $resultIds->get((int) $row->registration_id);
-                            if ($writtenResult === null) { continue; }
+                            if ($writtenResult === null) {
+                                continue;
+                            }
                             $normalized = json_decode((string) $row->normalized_marks, true) ?: [];
                             $category = (int) ($registrations->get((int) $row->registration_id)?->cadre_category ?? 0);
                             $applicable = $this->applicableSubjects($category);

@@ -16,6 +16,7 @@ final class ChoiceColumnResolver
     public function choiceColumns(?int $maximum = null): array
     {
         $maximum = $this->assertMaximum($maximum ?? $this->maximumAllowedChoices());
+
         return array_map(fn (int $position): string => $this->columnForPosition($position), range(1, $maximum));
     }
 
@@ -78,6 +79,7 @@ final class ChoiceColumnResolver
         if ($maximum < 1) {
             throw new RuntimeException('choice-validation.maximum_allowed_choices must be at least 1.');
         }
+
         return $maximum;
     }
 }

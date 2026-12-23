@@ -15,7 +15,7 @@ final class AllocationA4MonotonicNmShiftingContractTest extends TestCase
         $view = file_get_contents(resource_path('views/allocation/a4-show.blade.php'));
         $landing = file_get_contents(resource_path('views/allocation/index.blade.php'));
 
-        foreach (['allocation_a4_runs','allocation_a4_results','allocation_a4_seat_ledgers','allocation_a4_movement_events'] as $table) {
+        foreach (['allocation_a4_runs', 'allocation_a4_results', 'allocation_a4_seat_ledgers', 'allocation_a4_movement_events'] as $table) {
             $this->assertStringContainsString($table, $migration);
         }
         $this->assertStringNotContainsString("AllocationResult::query()->where('allocation_run_id'", $service);
@@ -26,7 +26,7 @@ final class AllocationA4MonotonicNmShiftingContractTest extends TestCase
         $this->assertStringContainsString('INVARIANT_A4_DOWNWARD_MOVEMENT_FAILED', $service);
         $this->assertStringContainsString('INVARIANT_HIGHER_CHOICE_ATTAINABLE_FAILED', $service);
         $this->assertStringContainsString('INVARIANT_A4_MERIT_BYPASS_FAILED', $service);
-        foreach (['quota_priority','eligible_CFF','eligible_EM','eligible_PHC','eligible_cff','eligible_em','eligible_phc'] as $needle) {
+        foreach (['quota_priority', 'eligible_CFF', 'eligible_EM', 'eligible_PHC', 'eligible_cff', 'eligible_em', 'eligible_phc'] as $needle) {
             $this->assertStringNotContainsString($needle, $service);
         }
 

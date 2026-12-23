@@ -15,7 +15,8 @@ final class ChoiceValidationFinalSummaryExcelReport
     public function __construct(
         private readonly ChoiceValidationFinalizedDatasetService $dataset,
         private readonly ExaminationContext $examinationContext,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(): array

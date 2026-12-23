@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\DB;
 
 final class ChoiceOptimizationGoogleFormMergeService
 {
-    public function __construct(private readonly ChoiceOptimizationHistoricalStalenessService $staleness) {}
+    public function __construct(private readonly ChoiceOptimizationHistoricalStalenessService $staleness)
+    {
+    }
 
     public function mergeValid(int $batchId, int $actorId): ChoiceOptimizationGoogleFormBatch
     {

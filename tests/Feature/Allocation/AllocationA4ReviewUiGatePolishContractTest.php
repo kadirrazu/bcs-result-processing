@@ -46,6 +46,7 @@ final class AllocationA4ReviewUiGatePolishContractTest extends TestCase
         $this->assertStringContainsString('$event->actor_id }} - {{ $operator->name', $candidates);
         $this->assertStringContainsString('$abbreviationByCode->get((int) $event->from_cadre_code', $candidates);
         $this->assertStringContainsString('$abbreviationByCode->get((int) $event->to_cadre_code', $candidates);
-        $this->assertStringContainsString("'movementRegistrationNumbers', 'movementOperators'", $controller);
+        $this->assertStringContainsString("'movementRegistrationNumbers',
+            'movementOperators'", $controller);
     }
 }

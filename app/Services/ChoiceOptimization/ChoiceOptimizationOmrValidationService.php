@@ -23,7 +23,8 @@ final class ChoiceOptimizationOmrValidationService
         private readonly CircularFinalizedDatasetService $circular,
         private readonly ChoiceRowRuleValidator $rowRules,
         private readonly ChoiceValidationEngine $engine,
-    ) {}
+    ) {
+    }
 
     public function validate(int $batchId): ChoiceOptimizationOmrBatch
     {

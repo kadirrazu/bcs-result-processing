@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         Schema::connection('exam')->create('preliminary_import_batches', function (Blueprint $table): void {
@@ -14,7 +13,7 @@ return new class extends Migration
             $table->string('original_name');
             $table->string('stored_name');
             $table->string('status', 30)->default('queued')->index();
-            foreach (['total_rows','processed_rows','staged_rows','valid_rows','warning_rows','invalid_rows','identity_conflict_rows','approved_rows','inserted_rows','updated_rows'] as $column) {
+            foreach (['total_rows', 'processed_rows', 'staged_rows', 'valid_rows', 'warning_rows', 'invalid_rows', 'identity_conflict_rows', 'approved_rows', 'inserted_rows', 'updated_rows'] as $column) {
                 $table->unsignedInteger($column)->default(0);
             }
             $table->decimal('progress_percent', 8, 4)->default(0);
@@ -108,7 +107,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['preliminary_processing_audits','preliminary_processing_states','preliminary_results','preliminary_import_staging','preliminary_import_batches'] as $table) {
+        foreach (['preliminary_processing_audits', 'preliminary_processing_states', 'preliminary_results', 'preliminary_import_staging', 'preliminary_import_batches'] as $table) {
             Schema::connection('exam')->dropIfExists($table);
         }
     }

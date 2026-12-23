@@ -416,6 +416,7 @@ final class ChoiceOptimizationHistoricalPullService
     private function nullableText(mixed $value): ?string
     {
         $text = trim((string) ($value ?? ''));
+
         return $text === '' ? null : $text;
     }
 
@@ -423,6 +424,7 @@ final class ChoiceOptimizationHistoricalPullService
     {
         $value = mb_strtoupper(trim($value));
         $value = preg_replace('/[^\pL\pN]+/u', ' ', $value) ?? $value;
+
         return trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
     }
 }

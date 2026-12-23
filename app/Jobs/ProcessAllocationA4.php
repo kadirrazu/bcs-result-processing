@@ -38,8 +38,7 @@ final class ProcessAllocationA4 implements ShouldQueue
         AllocationA4Service $service,
         AllocationReadinessService $readiness,
         AllocationRunStaleService $stale,
-    ): void
-    {
+    ): void {
         $exam = Examination::query()->findOrFail($this->examinationId);
         $connections->configure($exam);
 

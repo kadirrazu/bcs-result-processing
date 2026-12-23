@@ -11,7 +11,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class NonCadreReadinessService
 {
-    public function __construct(private readonly AllocationA6ReadinessService $allocationReadiness) {}
+    public function __construct(private readonly AllocationA6ReadinessService $allocationReadiness)
+    {
+    }
 
     /** @return array<string,mixed> */
     public function inspect(): array

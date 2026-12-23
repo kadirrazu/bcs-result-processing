@@ -10,8 +10,8 @@ final class CircularC2ContractTest extends TestCase
     {
         $this->assertSame('|', config('circular.code_delimiter'));
         $this->assertSame([
-            'cadre_serial','sub_serial','cadre_code','sub_cadre_code','cadre_type','post_count',
-            'bachelor_subject_codes','prs_codes','status','note',
+            'cadre_serial', 'sub_serial', 'cadre_code', 'sub_cadre_code', 'cadre_type', 'post_count',
+            'bachelor_subject_codes', 'prs_codes', 'status', 'note',
         ], config('circular.headers'));
 
         $routes = file_get_contents(base_path('routes/circular.php'));

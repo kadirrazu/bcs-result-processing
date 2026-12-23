@@ -35,6 +35,7 @@ final class AllocationA6ReportService
     public function currentTabulationRunId(): ?int
     {
         $state = TabulationProcessingState::query()->find(1);
+
         return $state?->status === 'finalized' && ! (bool) $state?->is_stale
             ? (int) ($state->latest_run_id ?: 0) ?: null : null;
     }
@@ -42,6 +43,7 @@ final class AllocationA6ReportService
     public function currentMeritRunId(): ?int
     {
         $state = MeritProcessingState::query()->find(1);
+
         return $state?->status === 'finalized' && ! (bool) $state?->is_stale
             ? (int) ($state->latest_run_id ?: 0) ?: null : null;
     }
@@ -64,24 +66,25 @@ final class AllocationA6ReportService
         $abbr = $this->abbreviations($capacities->pluck('cadre_code'));
         $dispositionCounts = AllocationResultDisposition::query()
             ->where('allocation_a5_run_id', (int) $a5->id)
-            ->whereIn('status', ['WITHHELD','CANCELLED'])
+            ->whereIn('status', ['WITHHELD', 'CANCELLED'])
             ->selectRaw('cadre_code, status, COUNT(*) as aggregate')
-            ->groupBy('cadre_code','status')->get()
+            ->groupBy('cadre_code', 'status')->get()
             ->groupBy('cadre_code');
 
         return $capacities->map(function ($capacity) use ($entries, $abbr, $dispositionCounts): array {
             $entry = $entries->get((int) $capacity->circular_entry_id);
+
             return [
                 'capacity' => $capacity,
                 'entry' => $entry,
                 'code' => (int) $capacity->cadre_code,
                 'abbr' => (string) $abbr->get((int) $capacity->cadre_code, '—'),
                 'allocated' => (int) $capacity->allocated_count,
-                'withheld' => (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status','WITHHELD'))->aggregate,
-                'cancelled' => (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status','CANCELLED'))->aggregate,
+                'withheld' => (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status', 'WITHHELD'))->aggregate,
+                'cancelled' => (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status', 'CANCELLED'))->aggregate,
                 'published' => max(0, (int) $capacity->allocated_count
-                    - (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status','WITHHELD'))->aggregate
-                    - (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status','CANCELLED'))->aggregate),
+                    - (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status', 'WITHHELD'))->aggregate
+                    - (int) optional($dispositionCounts->get((int) $capacity->cadre_code, collect())->firstWhere('status', 'CANCELLED'))->aggregate),
                 'group_rank' => $this->groupRank((string) ($entry?->cadre_type?->value ?? $entry?->cadre_type ?? '')),
                 'serial' => (int) ($entry?->cadre_serial ?? PHP_INT_MAX),
                 'sub_serial' => $entry?->sub_serial === null ? -1 : (int) $entry->sub_serial,
@@ -211,17 +214,21 @@ final class AllocationA6ReportService
             ->mapWithKeys(fn ($abbr, $code) => [(int) $code => (string) $abbr]);
         $subs = CadreSubMaster::query()->whereIn('sub_cadre_code', $codes)->pluck('sub_cadre_abbr', 'sub_cadre_code')
             ->mapWithKeys(fn ($abbr, $code) => [(int) $code => (string) $abbr]);
+
         return $cadres->union($subs);
     }
 
     private function referenceLabel(mixed $name, mixed $code): string
     {
         if (! filled($code)) return '—';
+
         return (string) $code.' - '.(filled($name) ? (string) $name : 'UNMAPPED');
     }
 
     private function groupRank(string $type): int
     {
-        return match (strtoupper($type)) { 'GG' => 0, 'TT' => 1, default => 2 };
+        return match (strtoupper($type)) {
+            'GG' => 0, 'TT' => 1, default => 2
+        };
     }
 }

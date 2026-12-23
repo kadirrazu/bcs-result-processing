@@ -14,7 +14,8 @@ final readonly class ExaminationConnectionHealth
         public ?string $databaseName,
         public ?int $migrationBatch,
         public ?string $error,
-    ) {}
+    ) {
+    }
 
     /**
      * Build a successful health result.

@@ -24,7 +24,8 @@ final class WrittenResultEditService
         private readonly WrittenMarkInterpreter $markInterpreter,
         private readonly WrittenSubjectConfig $subjects,
         private readonly WrittenAuditService $audit,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string,mixed> $markInputs
@@ -420,6 +421,7 @@ final class WrittenResultEditService
     private function nullableText(?string $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 

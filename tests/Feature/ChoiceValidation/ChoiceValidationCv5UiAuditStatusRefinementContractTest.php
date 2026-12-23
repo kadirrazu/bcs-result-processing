@@ -25,7 +25,7 @@ final class ChoiceValidationCv5UiAuditStatusRefinementContractTest extends TestC
         $controller = file_get_contents(app_path('Http/Controllers/ChoiceValidationController.php'));
         $view = file_get_contents(resource_path('views/choice-validation/results.blade.php'));
 
-        self::assertStringContainsString("with(['items','registration'])", $controller);
+        self::assertStringContainsString("with(['items', 'registration'])", $controller);
         self::assertStringContainsString('notApplicableBreakdown', $controller);
         self::assertStringContainsString('$row->registration?->name', $view);
         self::assertStringContainsString('Not Applicable — Failed in Viva', file_get_contents(app_path('Support/ChoiceValidationStatusPresenter.php')));

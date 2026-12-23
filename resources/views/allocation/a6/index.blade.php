@@ -46,6 +46,9 @@
             <p class="text-secondary">Search candidates, open consolidated module-wise detail, or drill down from a cadre.</p>
             <div class="btn-list mt-auto">
                 <a class="btn btn-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('allocation.a6.candidates'):'#' }}">Candidate Search</a>
+                @if($gate['ready'])
+                    <a class="btn btn-outline-primary" href="{{ route('allocation.a6.historical-sources') }}">Historical Source Matches</a>
+                @endif
                 <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('allocation.a6.cadres'):'#' }}">Cadre Drill-down</a>
                 <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('allocation.a6.summary.short'):'#' }}">Short Summary</a>
                 <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('allocation.a6.summary'):'#' }}">In-depth Summary</a>

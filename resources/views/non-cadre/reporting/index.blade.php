@@ -25,16 +25,19 @@
                 <div class="fw-bold mb-2">Candidate Reporting</div>
                 <div class="btn-list mb-4">
                     <a class="btn btn-outline-azure {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.candidates'):'#' }}">Candidate Search</a>
+                @if($gate['ready'])
+                    <a class="btn btn-outline-primary" href="{{ route('non-cadre.reporting.historical-sources') }}">Historical Source Matches</a>
+                @endif
                 </div>
                 <div class="fw-bold mb-2">Allocation Verification Reports</div>
                 <div class="btn-list mb-4">
-                    <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.common','verification'):'#' }}">Common Merit Position Report</a>
+                    <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.common','verification'):'#' }}"> {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }} Position Report</a>
                     <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.posts','verification'):'#' }}">Post Choice &amp; Quota Eligibility</a>
-                    <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.serial-merit'):'#' }}">Post-wise Serial, Common Merit &amp; Allocation Basis</a>
+                    <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.serial-merit'):'#' }}">Post-wise Serial, {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }} &amp; Allocation Basis</a>
                 </div>
                 <div class="fw-bold mb-2">Booklet Publishing Reports</div>
                 <div class="btn-list">
-                    <a class="btn btn-outline-success {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.common','booklet'):'#' }}">Common Merit Position Report</a>
+                    <a class="btn btn-outline-success {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.common','booklet'):'#' }}"> {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }} Position Report</a>
                     <a class="btn btn-outline-success {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.posts','booklet'):'#' }}">Post Choice &amp; Quota Eligibility</a>
                 </div>
             </div>
@@ -94,7 +97,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="mt-3 small text-secondary"><strong>Fields:</strong> user, reg, name, cff, em, phc, allocation_ready_choice, common_merit_position, allocation_status, allocated_post_code, allocated_post_name, allocation_basis</div>
+                <div class="mt-3 small text-secondary"><strong>Fields:</strong> user, reg, name, cff, em, phc, allocation_ready_choice, {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) === 'NC Merit' ? 'nc_merit_position' : 'common_merit_position' }}, allocation_status, allocated_post_code, allocated_post_name, allocation_basis</div>
             </div>
         </div>
     </div>

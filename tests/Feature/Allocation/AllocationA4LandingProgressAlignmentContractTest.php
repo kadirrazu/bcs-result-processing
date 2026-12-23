@@ -18,7 +18,7 @@ final class AllocationA4LandingProgressAlignmentContractTest extends TestCase
         );
 
         self::assertStringNotContainsString(
-            '<span id="a4-landing-percent">{{ (int)$latestA4->progress_percent }}</span>%' . PHP_EOL,
+            '<span id="a4-landing-percent">{{ (int)$latestA4->progress_percent }}</span>%'.PHP_EOL,
             $view
         );
     }

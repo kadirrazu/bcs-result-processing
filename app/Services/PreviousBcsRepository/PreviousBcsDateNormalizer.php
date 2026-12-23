@@ -25,6 +25,7 @@ final class PreviousBcsDateNormalizer
 
         if (strlen($digits) === 8) {
             $date = $this->strict('dmY', $digits);
+
             return [
                 'raw' => $raw,
                 'date' => $date,
@@ -72,6 +73,7 @@ final class PreviousBcsDateNormalizer
         // Conservative fallback for other safely parseable date strings.
         try {
             $date = new DateTimeImmutable($raw);
+
             return ['raw' => $raw, 'date' => $date->format('Y-m-d'), 'error' => null];
         } catch (Throwable) {
             return ['raw' => $raw, 'date' => null, 'error' => 'dob is not a recognizable date.'];
@@ -85,6 +87,7 @@ final class PreviousBcsDateNormalizer
         }
 
         $raw = trim((string) ($value ?? ''));
+
         return $raw === '' ? null : $raw;
     }
 

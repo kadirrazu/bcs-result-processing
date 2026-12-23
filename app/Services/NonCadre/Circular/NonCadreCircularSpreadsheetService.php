@@ -12,9 +12,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class NonCadreCircularSpreadsheetService
 {
-    public const HEADERS = ['post_grade','post_serial','post_sub_serial','ministry','ministry_bn','entity','entity_bn','post_title','post_title_bn','post_code','post_count','bachelor_subject_codes','status','special_requirement','special_requirement_note'];
+    public const HEADERS = ['post_grade', 'post_serial', 'post_sub_serial', 'ministry', 'ministry_bn', 'entity', 'entity_bn', 'post_title', 'post_title_bn', 'post_code', 'post_count', 'bachelor_subject_codes', 'status', 'special_requirement', 'special_requirement_note'];
 
-    public function __construct(private readonly NonCadreCircularValidator $validator) {}
+    public function __construct(private readonly NonCadreCircularValidator $validator)
+    {
+    }
 
     public function template(): BinaryFileResponse
     {
@@ -27,6 +29,7 @@ final class NonCadreCircularSpreadsheetService
         foreach (range('A', 'O') as $column) $sheet->getColumnDimension($column)->setAutoSize(true);
         $path = tempnam(sys_get_temp_dir(), 'non-cadre-circular-').'.xlsx';
         (new Xlsx($book))->save($path);
+
         return response()->download($path, 'non-cadre-circular-import-template.xlsx')->deleteFileAfterSend(true);
     }
 
@@ -45,7 +48,8 @@ final class NonCadreCircularSpreadsheetService
                 'status' => 'staged', 'source_filename' => $file->getClientOriginalName(), 'source_hash' => $hash,
                 'uploaded_by' => $actorId, 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $total = $valid = $invalid = 0; $seen = [];
+            $total = $valid = $invalid = 0;
+            $seen = [];
             foreach ($rows as $offset => $values) {
                 if (collect($values)->every(fn ($v) => $v === null || trim((string) $v) === '')) continue;
                 $total++;
@@ -54,7 +58,8 @@ final class NonCadreCircularSpreadsheetService
                 $result = $this->validator->validate($row);
                 $code = (string) ($result['data']['post_code'] ?? '');
                 if ($code !== '' && isset($seen[$code])) {
-                    $result['valid'] = false; $result['errors'][] = "Duplicate post_code $code in this import (first seen at row {$seen[$code]}).";
+                    $result['valid'] = false;
+                    $result['errors'][] = "Duplicate post_code $code in this import (first seen at row {$seen[$code]}).";
                 } elseif ($code !== '') $seen[$code] = $offset + 2;
                 $result['valid'] ? $valid++ : $invalid++;
                 DB::connection('exam')->table('non_cadre_circular_import_rows')->insert([
@@ -69,6 +74,7 @@ final class NonCadreCircularSpreadsheetService
             DB::connection('exam')->table('non_cadre_circular_imports')->where('id', $id)->update([
                 'status' => $invalid ? 'needs_review' : 'validated', 'total_rows' => $total, 'valid_rows' => $valid, 'invalid_rows' => $invalid, 'updated_at' => now(),
             ]);
+
             return $id;
         });
     }

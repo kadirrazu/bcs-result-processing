@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         $schema = Schema::connection('exam');
@@ -37,7 +36,7 @@ return new class extends Migration
             $table->unsignedBigInteger('changed_by')->nullable()->index();
             $table->timestamp('changed_at')->nullable()->index();
             $table->timestamps();
-            $table->unique(['allocation_a5_run_id','registration_id'], 'alloc_disp_candidate_uq');
+            $table->unique(['allocation_a5_run_id', 'registration_id'], 'alloc_disp_candidate_uq');
             $table->foreign('allocation_a5_run_id', 'alloc_disp_a5_fk')->references('id')->on('allocation_a5_runs')->cascadeOnDelete();
         });
 

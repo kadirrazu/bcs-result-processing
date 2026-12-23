@@ -11,7 +11,7 @@
 <style>.table th,.table td{border:1px solid var(--tblr-border-color)!important}@media print{.navbar,.page-header .btn,.footer,.no-print,.card-footer{display:none!important}.container-xl{max-width:none!important;padding:0!important}.card{box-shadow:none!important}}</style>
 @php($serial = ($rows->currentPage()-1)*$rows->perPage())
 <div class="card"><div class="table-responsive"><table class="table table-bordered table-vcenter table-sm">
-<thead><tr class="text-center align-middle"><th>SL</th><th>Common Merit</th>@if($mode==='booklet')<th class="text-start">Candidate Information</th>@endif<th>Allocation Ready Choice</th><th>Choice Position</th><th>Candidate Quota</th><th>Final Allocation</th><th>Basis</th><th class="text-start">Remarks</th></tr></thead>
+<thead><tr class="text-center align-middle"><th>SL</th><th> {{ $meritLabel }}</th>@if($mode==='booklet')<th class="text-start">Candidate Information</th>@endif<th>Allocation Ready Choice</th><th>Choice Position</th><th>Candidate Quota</th><th>Final Allocation</th><th>Basis</th><th class="text-start">Remarks</th></tr></thead>
 <tbody>@foreach($rows as $r)<tr>
 <td class="text-center align-middle">{{ ++$serial }}</td><td class="text-center align-middle fw-bold">{{ $r->common_merit_position }}</td>
 @if($mode==='booklet')<td class="align-middle"><strong>Reg:</strong> {{ $r->reg }}<br><strong>Name:</strong> {{ $r->name }}<br><strong>DOB:</strong> {{ $r->birth_date }}</td>@endif

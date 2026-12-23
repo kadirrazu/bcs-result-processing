@@ -27,7 +27,7 @@ final class NonCadreChoiceNc3R21PolishContractTest extends TestCase
     {
         $service = file_get_contents(app_path('Services/NonCadre/Choice/NonCadreChoiceService.php'));
         self::assertStringContainsString("JSON_UNQUOTE(JSON_EXTRACT(i.validation_summary, '$.population_status')) = ?", $service);
-        self::assertStringContainsString("whereColumn('i.validated_choices','<>','i.effective_choices')", $service);
+        self::assertStringContainsString("whereColumn('i.validated_choices', '<>', 'i.effective_choices')", $service);
         self::assertStringContainsString('paginate(20)->withQueryString()', $service);
     }
 

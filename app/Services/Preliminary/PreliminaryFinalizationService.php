@@ -12,7 +12,9 @@ use Throwable;
 
 final class PreliminaryFinalizationService
 {
-    public function __construct(private readonly PreliminaryAuditService $audit) {}
+    public function __construct(private readonly PreliminaryAuditService $audit)
+    {
+    }
 
     public function finalize(int $runId, int $actorId): PreliminaryFinalizationRun
     {

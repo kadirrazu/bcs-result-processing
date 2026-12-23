@@ -23,7 +23,9 @@ use Illuminate\Support\Facades\Schema;
  */
 final class AllocationRunStaleService
 {
-    public function __construct(private readonly AllocationSettingsService $settings) {}
+    public function __construct(private readonly AllocationSettingsService $settings)
+    {
+    }
 
     /**
      * Mark the frozen Allocation authority and every produced downstream phase stale
@@ -118,7 +120,7 @@ final class AllocationRunStaleService
             }
 
             $a5Ids = AllocationA5Run::query()
-                ->whereIn('status', ['validated_ok','validated_failed','finalized'])
+                ->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])
                 ->where('is_stale', false)
                 ->pluck('id');
             if ($a5Ids->isNotEmpty()) {
@@ -229,7 +231,7 @@ final class AllocationRunStaleService
                 ->pluck('id');
 
             $a5Query = AllocationA5Run::query()
-                ->whereIn('status', ['validated_ok','validated_failed','finalized'])
+                ->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])
                 ->where('is_stale', false);
 
             if ($validA4Ids->isNotEmpty()) {
@@ -318,7 +320,7 @@ final class AllocationRunStaleService
             $now = now();
             $reason = "A4 Phase-2 was re-run and current source is now v{$currentA4->version}. Re-run A5 Final Allocation Validity Check.";
             $ids = AllocationA5Run::query()
-                ->whereIn('status', ['validated_ok','validated_failed','finalized'])
+                ->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])
                 ->where('is_stale', false)
                 ->where('allocation_a4_run_id', '<>', (int) $currentA4->id)
                 ->pluck('id');
@@ -347,7 +349,7 @@ final class AllocationRunStaleService
             $reason = "A5 Final Allocation Validity Check was re-run and current source is now v{$currentA5->version}. This earlier A5 result is historical/superseded.";
 
             $ids = AllocationA5Run::query()
-                ->whereIn('status', ['validated_ok','validated_failed','finalized'])
+                ->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])
                 ->where('is_stale', false)
                 ->whereKeyNot((int) $currentA5->id)
                 ->pluck('id');
@@ -392,7 +394,7 @@ final class AllocationRunStaleService
     {
         DB::connection('exam')->transaction(function () use ($currentA4): void {
             $latest = AllocationA5Run::query()
-                ->whereIn('status', ['validated_ok','validated_failed','finalized'])
+                ->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])
                 ->latest('version')
                 ->lockForUpdate()
                 ->first();
@@ -433,7 +435,7 @@ final class AllocationRunStaleService
             // falsely staled by the same historical bug is historical, not current.
             $supersededReason = "A5 Final Allocation Validity Check was re-run and current source is now v{$latest->version}. This earlier A5 result is historical/superseded.";
             AllocationA5Run::query()
-                ->whereIn('status', ['validated_ok','validated_failed','finalized'])
+                ->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])
                 ->where('allocation_a4_run_id', (int) $currentA4->id)
                 ->where('version', '<', (int) $latest->version)
                 ->where(function ($query) use ($falsePositivePrefix): void {
@@ -533,7 +535,7 @@ final class AllocationRunStaleService
             $reason = 'Upstream A3/A4 Allocation result is STALE / OUTDATED. Re-run A4 and A5 before publication.';
             AllocationA5Run::query()
                 ->whereIn('allocation_a4_run_id', $staleA4Ids)
-                ->whereIn('status', ['validated_ok','validated_failed','finalized'])
+                ->whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])
                 ->where('is_stale', false)
                 ->update([
                     'is_stale' => true,

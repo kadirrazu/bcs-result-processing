@@ -42,7 +42,8 @@ final class AllocationInputFreezeService
         private readonly AllocationSettingsService $settings,
         private readonly AllocationSeatBreakupService $seatBreakup,
         private readonly AllocationRunStaleService $runStale,
-    ) {}
+    ) {
+    }
 
     /**
      * Strictly verify all direct Allocation inputs, materialize immutable candidate
@@ -405,9 +406,13 @@ final class AllocationInputFreezeService
             $codes = array_values(array_unique(array_map('intval', $choices[(int) $merit->registration_id] ?? [])));
             $category = $merit->cadre_category;
             if ($category instanceof \BackedEnum) {
-                $category = match ((int) $category->value) { 1 => 'GG', 2 => 'TT', 3 => 'GT', default => null };
+                $category = match ((int) $category->value) {
+                    1 => 'GG', 2 => 'TT', 3 => 'GT', default => null
+                };
             } else {
-                $category = match ((int) $category) { 1 => 'GG', 2 => 'TT', 3 => 'GT', default => null };
+                $category = match ((int) $category) {
+                    1 => 'GG', 2 => 'TT', 3 => 'GT', default => null
+                };
             }
             $quota = [
                 'CFF' => (bool) $registration->has_ff_quota,
@@ -546,12 +551,13 @@ final class AllocationInputFreezeService
                 ->where('status', RegistrationStatus::Active->value)
                 ->select('id'))
             ->orderBy('registration_id')
-            ->get(['id','registration_id','user_id','reg']);
+            ->get(['id', 'registration_id', 'user_id', 'reg']);
         $ids = $meritRows->pluck('registration_id')->map(fn ($v) => (int) $v)->all();
         $registrations = Registration::query()->whereIn('id', $ids)->get()->keyBy('id');
         if ($registrations->count() !== count($ids)) {
             throw new RuntimeException('Registration row missing for a finalized Merit candidate.');
         }
+
         return $this->hashRegistrationRows($meritRows, $registrations);
     }
 
@@ -573,6 +579,7 @@ final class AllocationInputFreezeService
                 'post_related_subject_code' => (string) ($r->post_related_subject_code ?? ''),
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
         }
+
         return hash_final($context);
     }
 
@@ -582,6 +589,7 @@ final class AllocationInputFreezeService
         foreach ($rows as $row) {
             hash_update($context, json_encode($this->canonicalQueueRow($row), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
         }
+
         return hash_final($context);
     }
 
@@ -595,6 +603,7 @@ final class AllocationInputFreezeService
             ->each(function ($row) use ($context): void {
                 hash_update($context, json_encode($this->canonicalQueueRow($row->toArray()), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");
             });
+
         return hash_final($context);
     }
 
@@ -642,6 +651,7 @@ final class AllocationInputFreezeService
             'seat_breakup_version' => (int) data_get($snapshot, 'seat_breakup.version', 0),
             'seat_breakup_hash' => (string) data_get($snapshot, 'seat_breakup.dataset_hash', ''),
         ];
+
         return hash('sha256', json_encode($canonical, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
@@ -693,6 +703,7 @@ final class AllocationInputFreezeService
         if (! $final || ! $final->dataset_hash) {
             throw new RuntimeException('Merit finalized hash metadata could not be resolved.');
         }
+
         return ['dataset_hash' => (string) $final->dataset_hash, 'processing_run_id' => (int) $final->processing_run_id];
     }
 
@@ -705,6 +716,7 @@ final class AllocationInputFreezeService
         if (! $seat || (string) $seat->status !== 'finalized' || ! $seat->dataset_hash) {
             throw new RuntimeException('A finalized/frozen Seat Breakup is required.');
         }
+
         return ['dataset_hash' => (string) $seat->dataset_hash, 'version' => (int) $seat->version];
     }
 }

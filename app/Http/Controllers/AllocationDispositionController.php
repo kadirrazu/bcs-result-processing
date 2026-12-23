@@ -26,7 +26,7 @@ final class AllocationDispositionController extends Controller
         $snapshot = $dispositions->snapshot($a5);
         $search = trim((string) $request->query('search', ''));
         $status = strtoupper(trim((string) $request->query('status', 'ALL')));
-        if (! in_array($status, ['ALL','ACTIVE','WITHHELD','CANCELLED'], true)) $status = 'ALL';
+        if (! in_array($status, ['ALL', 'ACTIVE', 'WITHHELD', 'CANCELLED'], true)) $status = 'ALL';
 
         $cadreOptions = $reports->cadres($a5)
             ->filter(fn (array $row): bool => (int) ($row['allocated'] ?? 0) > 0)
@@ -74,7 +74,7 @@ final class AllocationDispositionController extends Controller
         $abbr = $reports->abbreviations($rows->pluck('cadre_code'));
         $operators = User::query()->whereIn('id', $rows->pluck('disposition_changed_by')->filter())->pluck('name', 'id');
 
-        return view('allocation.disposition.index', compact('a5','snapshot','rows','search','status','cadreCode','cadreOptions','abbr','operators'));
+        return view('allocation.disposition.index', compact('a5', 'snapshot', 'rows', 'search', 'status', 'cadreCode', 'cadreOptions', 'abbr', 'operators'));
     }
 
     public function dispositionList(
@@ -161,6 +161,7 @@ final class AllocationDispositionController extends Controller
             ->get();
 
         $abbr = $reports->abbreviations($rows->pluck('cadre_code'));
+
         return view('allocation.disposition.list', compact(
             'a5',
             'snapshot',
@@ -190,7 +191,7 @@ final class AllocationDispositionController extends Controller
         $audits = AllocationResultDispositionAudit::query()->where('allocation_a5_run_id', $a5->id)->where('registration_id', $registrationId)->latest('id')->get();
         $operators = User::query()->whereIn('id', $audits->pluck('actor_id')->filter()->push($disposition?->changed_by)->filter()->unique())->pluck('name', 'id');
 
-        return view('allocation.disposition.show', compact('a5','allocation','registration','disposition','effectiveStatus','abbr','audits','operators'));
+        return view('allocation.disposition.show', compact('a5', 'allocation', 'registration', 'disposition', 'effectiveStatus', 'abbr', 'audits', 'operators'));
     }
 
     public function update(
@@ -201,9 +202,9 @@ final class AllocationDispositionController extends Controller
     ): RedirectResponse {
         $a5 = $readiness->requireReady();
         $validated = $request->validate([
-            'status' => ['required','in:ACTIVE,WITHHELD,CANCELLED'],
-            'reason' => ['required','string','max:5000'],
-            'reference_no' => ['nullable','string','max:150'],
+            'status' => ['required', 'in:ACTIVE,WITHHELD,CANCELLED'],
+            'reason' => ['required', 'string', 'max:5000'],
+            'reference_no' => ['nullable', 'string', 'max:150'],
         ]);
 
         $dispositions->updateStatus(

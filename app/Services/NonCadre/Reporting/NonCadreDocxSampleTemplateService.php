@@ -10,7 +10,9 @@ use ZipArchive;
 /** Builds an operator-ready DOCX sample template from the current finalized NC1 Circular order. */
 final class NonCadreDocxSampleTemplateService
 {
-    public function __construct(private readonly NonCadreReportingService $reports) {}
+    public function __construct(private readonly NonCadreReportingService $reports)
+    {
+    }
 
     /** @return array{0:string,1:string} */
     public function build(object $run, ?string $examName = null): array
@@ -122,11 +124,18 @@ final class NonCadreDocxSampleTemplateService
         $size = $isBangla ? 24 : 22;
         $rPr = '<w:rPr><w:rFonts w:ascii="'.$font.'" w:hAnsi="'.$font.'" w:eastAsia="'.$font.'" w:cs="'.$font.'"/>'
             .($bold ? '<w:b/><w:bCs/>' : '').'<w:sz w:val="'.$size.'"/><w:szCs w:val="'.$size.'"/></w:rPr>';
+
         return '<w:p>'.$pPr.'<w:r>'.$rPr.'<w:t xml:space="preserve">'.$this->xml($text).'</w:t></w:r></w:p>';
     }
 
-    private function xml(string $value): string { return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8'); }
-    private function banglaNumber(string $number): string { return strtr($number, ['0'=>'০','1'=>'১','2'=>'২','3'=>'৩','4'=>'৪','5'=>'৫','6'=>'৬','7'=>'৭','8'=>'৮','9'=>'৯']); }
+    private function xml(string $value): string
+    {
+        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+    private function banglaNumber(string $number): string
+    {
+        return strtr($number, ['0'=>'০', '1'=>'১', '2'=>'২', '3'=>'৩', '4'=>'৪', '5'=>'৫', '6'=>'৬', '7'=>'৭', '8'=>'৮', '9'=>'৯']);
+    }
 
     private function contentTypesXml(): string
     {

@@ -214,7 +214,9 @@ final class ChoiceOptimizationConsolidatedHistoricalRecommendationService
             ->get()
             ->each(function (ChoiceOptimizationConsolidatedHistoricalRecommendation $row) use ($context): void {
                 $sources = array_values((array) $row->sources);
-                usort($sources, static fn (array $a, array $b): int =>
+                usort(
+                    $sources,
+                    static fn (array $a, array $b): int =>
                     json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
                     <=> json_encode($b, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
                 );

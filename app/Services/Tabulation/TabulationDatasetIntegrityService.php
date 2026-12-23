@@ -8,7 +8,9 @@ use Throwable;
 
 final class TabulationDatasetIntegrityService
 {
-    public function __construct(private readonly TabulationDatasetHasher $hasher) {}
+    public function __construct(private readonly TabulationDatasetHasher $hasher)
+    {
+    }
 
     /** @return array<string,mixed> */
     public function inspect(?int $runId = null, bool $recompute = true): array

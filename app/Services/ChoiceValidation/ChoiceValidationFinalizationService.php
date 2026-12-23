@@ -23,7 +23,8 @@ final class ChoiceValidationFinalizationService
         private readonly CircularFinalizedDatasetService $circular,
         private readonly ChoiceValidationDatasetHasher $hasher,
         private readonly \App\Services\Dependencies\DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     /**
      * @return array{

@@ -18,7 +18,8 @@ final class ChoiceValidationProcessingService
         private readonly ChoiceCandidateTrackResolver $tracks,
         private readonly ChoiceValidationEngine $engine,
         private readonly ChoiceEffectiveSourceResolver $effectiveSource,
-    ) {}
+    ) {
+    }
 
     public function run(int $runId): void
     {
@@ -63,8 +64,17 @@ final class ChoiceValidationProcessingService
             ->where('source_version', $run->source_version)
             ->orderBy('id')
             ->chunkById($chunkSize, function ($sources) use (
-                $run, $entries, $total, $detailInsertChunk,
-                &$processed, &$valid, &$notApplicable, &$zero, &$kept, &$removed, &$expanded
+                $run,
+                $entries,
+                $total,
+                $detailInsertChunk,
+                &$processed,
+                &$valid,
+                &$notApplicable,
+                &$zero,
+                &$kept,
+                &$removed,
+                &$expanded
             ): void {
                 $registrationIds = $sources->pluck('registration_id')->filter()->map(fn ($id) => (int) $id)->values()->all();
                 $registrations = Registration::query()->whereIn('id', $registrationIds)->get()->keyBy('id');
@@ -135,7 +145,12 @@ final class ChoiceValidationProcessingService
                 }
 
                 DB::connection('exam')->transaction(function () use (
-                    $resultRows, $detailByRegistration, $run, $registrationIds, $detailInsertChunk, $now
+                    $resultRows,
+                    $detailByRegistration,
+                    $run,
+                    $registrationIds,
+                    $detailInsertChunk,
+                    $now
                 ): void {
                     DB::connection('exam')->table('choice_validation_results')->insert($resultRows);
 

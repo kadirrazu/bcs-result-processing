@@ -6,7 +6,9 @@ use App\Enums\ChoiceValidationReason;
 
 final class ChoiceRowRuleValidator
 {
-    public function __construct(private readonly ChoiceColumnResolver $columns) {}
+    public function __construct(private readonly ChoiceColumnResolver $columns)
+    {
+    }
 
     /**
      * @param array<string,mixed> $raw
@@ -34,16 +36,29 @@ final class ChoiceRowRuleValidator
                 }
             }
 
-            $choices[] = ['position'=>$position,'column'=>$column,'raw'=>$rawValue,'code'=>$code];
+            $choices[] = ['position'=>$position, 'column'=>$column, 'raw'=>$rawValue, 'code'=>$code];
         }
 
         if ($populated === 0) {
             $errors[] = ChoiceValidationReason::NoChoiceProvided->value.': at least one raw choice is required.';
         }
 
-        return ['choices'=>$choices,'errors'=>array_values(array_unique($errors)),'warnings'=>array_values(array_unique($warnings)),'choice_count'=>$populated];
+        return ['choices'=>$choices, 'errors'=>array_values(array_unique($errors)), 'warnings'=>array_values(array_unique($warnings)), 'choice_count'=>$populated];
     }
 
-    private function rawText(mixed $value): ?string { if($value===null)return null;$value=trim((string)$value);return $value===''?null:$value; }
-    private function normalizeCode(?string $value): ?string { if($value===null)return null;$value=strtoupper(trim($value));if(preg_match('/^\d+\.0$/',$value)===1)$value=substr($value,0,-2);return $value===''?null:$value; }
+    private function rawText(mixed $value): ?string
+    {
+        if($value===null)return null;
+        $value=trim((string) $value);
+
+        return $value==='' ? null : $value;
+    }
+    private function normalizeCode(?string $value): ?string
+    {
+        if($value===null)return null;
+        $value=strtoupper(trim($value));
+        if(preg_match('/^\d+\.0$/', $value)===1)$value=substr($value, 0, -2);
+
+        return $value==='' ? null : $value;
+    }
 }

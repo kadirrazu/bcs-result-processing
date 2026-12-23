@@ -33,7 +33,8 @@ final class AllocationReadinessService
         private readonly AllocationSettingsService $settings,
         private readonly AllocationSeatBreakupService $seatBreakup,
         private readonly AllocationInputFreezeService $inputFreeze,
-    ) {}
+    ) {
+    }
 
     /**
      * Lightweight landing-page inspection.
@@ -63,15 +64,15 @@ final class AllocationReadinessService
         $w = WrittenProcessingState::query()->first();
         $checks['written'] = $this->simple(
             'Written',
-            $w?->status === WrittenProcessingStatus::ResultFinalized && !(bool) $w?->is_stale,
-            $w?->status === WrittenProcessingStatus::ResultFinalized && !(bool) $w?->is_stale ? 'Result finalized and current.' : 'Written result is not current/finalized.'
+            $w?->status === WrittenProcessingStatus::ResultFinalized && ! (bool) $w?->is_stale,
+            $w?->status === WrittenProcessingStatus::ResultFinalized && ! (bool) $w?->is_stale ? 'Result finalized and current.' : 'Written result is not current/finalized.'
         );
 
         $v = VivaProcessingState::query()->first();
         $checks['viva'] = $this->simple(
             'Viva',
-            $v?->status === VivaProcessingStatus::ResultFinalized && !(bool) $v?->is_stale,
-            $v?->status === VivaProcessingStatus::ResultFinalized && !(bool) $v?->is_stale ? 'Result finalized and current.' : 'Viva result is not current/finalized.'
+            $v?->status === VivaProcessingStatus::ResultFinalized && ! (bool) $v?->is_stale,
+            $v?->status === VivaProcessingStatus::ResultFinalized && ! (bool) $v?->is_stale ? 'Result finalized and current.' : 'Viva result is not current/finalized.'
         );
 
         $this->stored($checks, 'circular', 'Circular', fn () => $this->circular->storedFinalizedSummary());
@@ -87,7 +88,7 @@ final class AllocationReadinessService
             $ready = $state
                 && $cvReady
                 && (string) $state->status === 'finalized'
-                && !(bool) $state->is_stale
+                && ! (bool) $state->is_stale
                 && (string) ($state->dataset_hash ?? '') !== ''
                 && $coCvHash !== ''
                 && $cvHash !== ''
@@ -140,34 +141,45 @@ final class AllocationReadinessService
         $p = PreliminaryProcessingState::query()->first();
         $checks['preliminary'] = $this->simple('Preliminary', $p?->status === PreliminaryProcessingStatus::ResultFinalized, $p?->status === PreliminaryProcessingStatus::ResultFinalized ? 'Result finalized.' : 'Preliminary result is not finalized.');
         $w = WrittenProcessingState::query()->first();
-        $checks['written'] = $this->simple('Written', $w?->status === WrittenProcessingStatus::ResultFinalized && !(bool)$w?->is_stale, $w?->status === WrittenProcessingStatus::ResultFinalized && !(bool)$w?->is_stale ? 'Result finalized and current.' : 'Written result is not current/finalized.');
+        $checks['written'] = $this->simple('Written', $w?->status === WrittenProcessingStatus::ResultFinalized && ! (bool) $w?->is_stale, $w?->status === WrittenProcessingStatus::ResultFinalized && ! (bool) $w?->is_stale ? 'Result finalized and current.' : 'Written result is not current/finalized.');
         $v = VivaProcessingState::query()->first();
-        $checks['viva'] = $this->simple('Viva', $v?->status === VivaProcessingStatus::ResultFinalized && !(bool)$v?->is_stale, $v?->status === VivaProcessingStatus::ResultFinalized && !(bool)$v?->is_stale ? 'Result finalized and current.' : 'Viva result is not current/finalized.');
+        $checks['viva'] = $this->simple('Viva', $v?->status === VivaProcessingStatus::ResultFinalized && ! (bool) $v?->is_stale, $v?->status === VivaProcessingStatus::ResultFinalized && ! (bool) $v?->is_stale ? 'Result finalized and current.' : 'Viva result is not current/finalized.');
 
-        $this->verified($checks, 'circular', 'Circular', fn()=> $this->circular->verifiedSummary());
-        $this->verified($checks, 'choice_validation', 'Choice Validation', fn()=> $this->choices->verifiedSummary());
-        $this->verified($checks, 'tabulation', 'Tabulation', fn()=> $this->tabulation->verifiedSummary());
-        $this->verified($checks, 'merit', 'Merit Generation', fn()=> $this->merit->verifiedSummary());
+        $this->verified($checks, 'circular', 'Circular', fn () => $this->circular->verifiedSummary());
+        $this->verified($checks, 'choice_validation', 'Choice Validation', fn () => $this->choices->verifiedSummary());
+        $this->verified($checks, 'tabulation', 'Tabulation', fn () => $this->tabulation->verifiedSummary());
+        $this->verified($checks, 'merit', 'Merit Generation', fn () => $this->merit->verifiedSummary());
 
         {
             $state = ChoiceOptimizationProcessingState::query()->first();
             try {
-                if (!$state || $state->status !== 'finalized' || $state->is_stale || !$state->dataset_hash) throw new \RuntimeException('Choice Optimization is not current/finalized.');
+                if (! $state || $state->status !== 'finalized' || $state->is_stale || ! $state->dataset_hash) throw new \RuntimeException('Choice Optimization is not current/finalized.');
                 if (! (bool) ($checks['choice_validation']['ready'] ?? false)) throw new \RuntimeException('Choice Optimization depends on current finalized Choice Validation.');
                 $cvHash = (string) ($checks['choice_validation']['dataset_hash'] ?? '');
                 $coCvHash = (string) data_get($state->source_snapshot, 'choice_validation_hash', '');
                 if ($cvHash === '' || $coCvHash === '' || ! hash_equals($coCvHash, $cvHash)) throw new \RuntimeException('CHOICE_OPTIMIZATION_CHOICE_VALIDATION_SNAPSHOT_MISMATCH. Re-process/finalize Choice Optimization.');
                 $actual = $this->optimized->outputHashFromDatabase();
-                if (!hash_equals((string)$state->dataset_hash, $actual)) throw new \RuntimeException('CHOICE_OPTIMIZATION_HASH_MISMATCH.');
-                $checks['choice_optimization'] = ['ready'=>true,'label'=>'Choice Optimization','status'=>'READY','hash_verified'=>true,'detail'=>'Finalized optimized choice hash verified.','dataset_hash'=>$actual];
-            } catch (Throwable $e) { $checks['choice_optimization']=['ready'=>false,'label'=>'Choice Optimization','status'=>'NOT_READY','hash_verified'=>false,'detail'=>$e->getMessage()]; }
+                if (! hash_equals((string) $state->dataset_hash, $actual)) throw new \RuntimeException('CHOICE_OPTIMIZATION_HASH_MISMATCH.');
+                $checks['choice_optimization'] = ['ready'=>true, 'label'=>'Choice Optimization', 'status'=>'READY', 'hash_verified'=>true, 'detail'=>'Finalized optimized choice hash verified.', 'dataset_hash'=>$actual];
+            } catch (Throwable $e) {
+                $checks['choice_optimization']=['ready'=>false, 'label'=>'Choice Optimization', 'status'=>'NOT_READY', 'hash_verified'=>false, 'detail'=>$e->getMessage()];
+            }
         }
-        $this->verified($checks, 'allocation_settings', 'Allocation Settings', function(){ $s=$this->settings->verified(); return ['dataset_hash'=>$s->settings_hash]; });
-        $this->verified($checks, 'seat_breakup', 'Seat Breakup', function(){ $s=$this->seatBreakup->verifiedFinalized(); return ['dataset_hash'=>$s->dataset_hash,'version'=>$s->version]; });
+        $this->verified($checks, 'allocation_settings', 'Allocation Settings', function () {
+            $s=$this->settings->verified();
 
-        $upstreamReady = collect($checks)->every(fn($c)=>(bool)$c['ready']);
+            return ['dataset_hash'=>$s->settings_hash];
+        });
+        $this->verified($checks, 'seat_breakup', 'Seat Breakup', function () {
+            $s=$this->seatBreakup->verifiedFinalized();
+
+            return ['dataset_hash'=>$s->dataset_hash, 'version'=>$s->version];
+        });
+
+        $upstreamReady = collect($checks)->every(fn ($c) =>(bool) $c['ready']);
         $this->verified($checks, 'input_freeze', 'Allocation Input Freeze', function () {
             $freeze = $this->inputFreeze->verifiedCurrent();
+
             return [
                 'dataset_hash' => (string) $freeze->input_fingerprint,
                 'queue_hash' => (string) $freeze->queue_hash,
@@ -175,7 +187,7 @@ final class AllocationReadinessService
             ];
         });
 
-        return ['ready'=>collect($checks)->every(fn($c)=>(bool)$c['ready']), 'upstream_ready'=>$upstreamReady, 'checks'=>$checks, 'checked_at'=>now(), 'verification_mode'=>'strict'];
+        return ['ready'=>collect($checks)->every(fn ($c) =>(bool) $c['ready']), 'upstream_ready'=>$upstreamReady, 'checks'=>$checks, 'checked_at'=>now(), 'verification_mode'=>'strict'];
     }
 
     private function storedMeritSummary(): array
@@ -263,13 +275,13 @@ final class AllocationReadinessService
         }
     }
 
-    private function verified(array &$checks,string $key,string $label,callable $fn): void
+    private function verified(array &$checks, string $key, string $label, callable $fn): void
     {
         try {
             $s=$fn();
-            $checks[$key]=['ready'=>true,'label'=>$label,'status'=>'READY','hash_verified'=>true,'detail'=>'Finalized/frozen integrity verified.']+$s;
+            $checks[$key]=['ready'=>true, 'label'=>$label, 'status'=>'READY', 'hash_verified'=>true, 'detail'=>'Finalized/frozen integrity verified.']+$s;
         } catch(Throwable $e) {
-            $checks[$key]=['ready'=>false,'label'=>$label,'status'=>'NOT_READY','hash_verified'=>false,'detail'=>$e->getMessage()];
+            $checks[$key]=['ready'=>false, 'label'=>$label, 'status'=>'NOT_READY', 'hash_verified'=>false, 'detail'=>$e->getMessage()];
         }
     }
 }

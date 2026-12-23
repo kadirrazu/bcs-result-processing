@@ -12,7 +12,8 @@ final class ChoiceValidationFinalizedDatasetService
 {
     public function __construct(
         private readonly ChoiceValidationDatasetHasher $hasher,
-    ) {}
+    ) {
+    }
 
     public function state(): ChoiceValidationProcessingState
     {

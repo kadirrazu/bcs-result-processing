@@ -12,7 +12,9 @@ use RuntimeException;
 /** Applies an audited Written-phase candidate disposition without changing source marks. */
 final class WrittenDispositionService
 {
-    public function __construct(private readonly WrittenAuditService $audit) {}
+    public function __construct(private readonly WrittenAuditService $audit)
+    {
+    }
 
     public function update(WrittenResult $result, string $status, string $reason, User $actor): WrittenResult
     {
@@ -32,7 +34,8 @@ final class WrittenDispositionService
         }
 
         $state = WrittenProcessingState::query()->firstOrCreate(
-            ['id' => 1], ['status' => WrittenProcessingStatus::NotStarted->value]
+            ['id' => 1],
+            ['status' => WrittenProcessingStatus::NotStarted->value]
         );
         $stateBefore = $state->status instanceof \BackedEnum ? $state->status->value : (string) $state->status;
         $timestamp = now();
@@ -91,11 +94,16 @@ final class WrittenDispositionService
         });
 
         $this->audit->record(
-            'WRITTEN_CANDIDATE_DISPOSITION_CHANGED', $actor, $stateBefore,
-            WrittenProcessingStatus::Reopened->value, $reason,
+            'WRITTEN_CANDIDATE_DISPOSITION_CHANGED',
+            $actor,
+            $stateBefore,
+            WrittenProcessingStatus::Reopened->value,
+            $reason,
             changedFields: ['status' => ['before' => $current, 'after' => $status]],
             summary: ['reg' => $result->reg, 'user_id' => $result->user_id, 'registration_status' => $registrationStatus],
-            batchId: $result->source_batch_id, registrationId: $result->registration_id, writtenResultId: $result->id,
+            batchId: $result->source_batch_id,
+            registrationId: $result->registration_id,
+            writtenResultId: $result->id,
         );
 
         return $result->refresh();

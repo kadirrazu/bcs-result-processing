@@ -13,7 +13,8 @@ final class CircularFinalSummaryExcelReport
     public function __construct(
         private readonly CircularFinalizedDatasetService $dataset,
         private readonly ExaminationContext $examinationContext,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(): array
@@ -49,7 +50,7 @@ final class CircularFinalSummaryExcelReport
 
         $sheet = $book->createSheet();
         $sheet->setTitle('Circular Entries');
-        $sheet->fromArray([[ 
+        $sheet->fromArray([[
             'Serial', 'Cadre Name', 'Cadre Name (Bangla)', 'Post Name', 'Post Name (Bangla)',
             'Code', 'Cadre Type', 'Posts', 'Bachelor Subject Codes', 'PRS Codes', 'Status', 'Note'
         ]], null, 'A1');

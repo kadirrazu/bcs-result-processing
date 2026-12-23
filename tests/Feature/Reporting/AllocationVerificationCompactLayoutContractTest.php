@@ -26,7 +26,7 @@ final class AllocationVerificationCompactLayoutContractTest extends TestCase
         }
 
         self::assertStringNotContainsString('Higher Choice Review', $table);
-        foreach (['avr-code-gg','avr-code-gt','avr-code-tt','avr-code-t','white-space:nowrap'] as $needle) {
+        foreach (['avr-code-gg', 'avr-code-gt', 'avr-code-tt', 'avr-code-t', 'white-space:nowrap'] as $needle) {
             self::assertStringContainsString($needle, $style);
         }
     }

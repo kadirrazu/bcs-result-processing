@@ -27,8 +27,15 @@ final class ProcessChoiceOptimizationOmrImport implements ShouldQueue
     {
         $exam = Examination::query()->findOrFail($this->examinationId);
         $connections->configure($exam);
-        try { $service->process($this->batchId); } finally { $connections->disconnect(); }
+        try {
+            $service->process($this->batchId);
+        } finally {
+            $connections->disconnect();
+        }
     }
 
-    public function failed(?Throwable $exception): void { report($exception); }
+    public function failed(?Throwable $exception): void
+    {
+        report($exception);
+    }
 }

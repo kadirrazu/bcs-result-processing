@@ -26,7 +26,7 @@ class AllocationPhaseStaleLineageContractTest extends TestCase
         self::assertStringContainsString('ALLOCATION_A4_SUPERSEDED_BY_A4_RERUN', $service);
         self::assertStringContainsString('reconcileCurrentness', $service);
         self::assertStringContainsString('staleA4ForNewA3($currentA3)', $service);
-        self::assertStringContainsString("whereIn('status', ['validated_ok','validated_failed','finalized'])", $service);
+        self::assertStringContainsString("whereIn('status', ['validated_ok', 'validated_failed', 'finalized'])", $service);
         self::assertStringContainsString('Upstream A3/A4 Allocation result is STALE / OUTDATED', $service);
 
         $phaseOneJob = file_get_contents(app_path('Jobs/ProcessAllocationPhaseOne.php'));

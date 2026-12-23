@@ -21,7 +21,8 @@ final class PostRelatedSubjectController extends Controller
         private readonly ListPostRelatedSubjectsQuery $list,
         private readonly CreatePostRelatedSubjectAction $createAction,
         private readonly UpdatePostRelatedSubjectAction $updateAction,
-    ) {}
+    ) {
+    }
 
     public function index(Request $request): View
     {

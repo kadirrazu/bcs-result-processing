@@ -36,7 +36,8 @@ final class AllocationVerificationReportService
         private readonly AllocationA6ReportService $a6,
         private readonly AllocationResultDispositionService $dispositions,
         private readonly FinalAllocationReadyChoiceService $finalChoices,
-    ) {}
+    ) {
+    }
 
     /** @return Collection<int,array<string,mixed>> */
     public function generalCadres(AllocationA5Run $a5): Collection
@@ -120,6 +121,7 @@ final class AllocationVerificationReportService
             ->filter(function (array $row): bool {
                 $type = $row['entry']?->cadre_type;
                 $type = $type instanceof \BackedEnum ? $type->value : $type;
+
                 return strtoupper((string) $type) === 'TT';
             })
             ->map(fn (array $row) => [
@@ -146,7 +148,10 @@ final class AllocationVerificationReportService
             'cadre' => (int) ($cadreCode ?? 0),
         ]);
 
-        return Cache::remember($key, now()->addHours(6), fn (): array =>
+        return Cache::remember(
+            $key,
+            now()->addHours(6),
+            fn (): array =>
             $this->buildUncached($type, $a5, $cadreCode)
         );
     }
@@ -167,7 +172,10 @@ final class AllocationVerificationReportService
             'cadre' => (int) ($cadreCode ?? 0),
         ]);
 
-        return Cache::remember($key, now()->addHours(6), fn (): array =>
+        return Cache::remember(
+            $key,
+            now()->addHours(6),
+            fn (): array =>
             $this->buildUncached($type, $a5, $cadreCode, true, false)
         );
     }
@@ -386,13 +394,13 @@ final class AllocationVerificationReportService
 
         $bachelorCodes = $registrations->pluck('bachelor_subject_code')->filter()->unique()->values();
         $prsCodes = $registrations->pluck('post_related_subject_code')->filter()->unique()->values();
-        $bachelors = BachelorSubject::query()->whereIn('subject_code', $bachelorCodes)->pluck('subject_name','subject_code');
-        $prs = PostRelatedSubject::query()->whereIn('subject_code', $prsCodes)->pluck('subject_name','subject_code');
+        $bachelors = BachelorSubject::query()->whereIn('subject_code', $bachelorCodes)->pluck('subject_name', 'subject_code');
+        $prs = PostRelatedSubject::query()->whereIn('subject_code', $prsCodes)->pluck('subject_name', 'subject_code');
 
         $allocations = AllocationA4Result::query()
             ->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id)
             ->whereIn('registration_id', $registrationIds)
-            ->get(['registration_id','cadre_code','choice_position','allocation_basis','merit_position'])
+            ->get(['registration_id', 'cadre_code', 'choice_position', 'allocation_basis', 'merit_position'])
             ->keyBy('registration_id');
 
         // Allocation-ready choices must come from the exact immutable Input Freeze bound to A4/A5,
@@ -401,7 +409,7 @@ final class AllocationVerificationReportService
         $frozenCandidates = AllocationInputCandidate::query()
             ->where('input_freeze_id', (int) $a4Run->input_freeze_id)
             ->whereIn('registration_id', $registrationIds)
-            ->get(['registration_id','choice_codes','choice_source','skip_reason'])
+            ->get(['registration_id', 'choice_codes', 'choice_source', 'skip_reason'])
             ->keyBy('registration_id');
 
         // Higher-choice evidence is Verification-only. Booklet reports intentionally omit
@@ -414,13 +422,13 @@ final class AllocationVerificationReportService
                 ->where('input_freeze_id', (int) $a4Run->input_freeze_id)
                 ->whereIn('registration_id', $allocations->keys()->map(fn ($id) => (int) $id)->values())
                 ->orderBy('registration_id')->orderBy('choice_position')
-                ->get(['registration_id','cadre_code','choice_position','merit_position','eligible_cff','eligible_em','eligible_phc'])
+                ->get(['registration_id', 'cadre_code', 'choice_position', 'merit_position', 'eligible_cff', 'eligible_em', 'eligible_phc'])
                 ->groupBy('registration_id');
 
             $finalCutoffs = AllocationA4Result::query()
                 ->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id)
                 ->selectRaw('cadre_code, allocation_basis, MAX(merit_position) as cutoff_merit')
-                ->groupBy('cadre_code','allocation_basis')
+                ->groupBy('cadre_code', 'allocation_basis')
                 ->get()
                 ->groupBy('cadre_code');
         }
@@ -435,7 +443,7 @@ final class AllocationVerificationReportService
         );
         $allA4 = $allA4Query
             ->orderBy('cadre_code')->orderBy('merit_position')->orderBy('registration_id')
-            ->get(['registration_id','cadre_code']);
+            ->get(['registration_id', 'cadre_code']);
         $serialByRegistration = [];
         $serials = [];
         foreach ($allA4 as $allocation) {
@@ -447,7 +455,7 @@ final class AllocationVerificationReportService
         $historicalChoices = ChoiceOptimizationHistoricalChoice::query()
             ->whereIn('registration_id', $registrationIds)
             ->orderBy('registration_id')->orderByDesc('id')
-            ->get(['id','registration_id','input_choice_codes','historical_recommendations','matched_cutoff'])
+            ->get(['id', 'registration_id', 'input_choice_codes', 'historical_recommendations', 'matched_cutoff'])
             ->unique('registration_id')->keyBy('registration_id');
 
         $manualExclusions = $this->finalChoices->activeExclusionEvents($registrationIds);
@@ -466,10 +474,22 @@ final class AllocationVerificationReportService
         $abbr = $this->a6->abbreviations($choiceCodes);
 
         $rows = $merits->map(function (MeritResult $merit) use (
-            $registrations, $bachelors, $prs, $allocations, $serialByRegistration,
-            $frozenCandidates, $historicalChoices, $abbr, $specificRanks, $type,
-            $queueEvidence, $finalCutoffs, $includeIdentity, $includeHigherChoice,
-            $dispositionMap, $manualExclusions
+            $registrations,
+            $bachelors,
+            $prs,
+            $allocations,
+            $serialByRegistration,
+            $frozenCandidates,
+            $historicalChoices,
+            $abbr,
+            $specificRanks,
+            $type,
+            $queueEvidence,
+            $finalCutoffs,
+            $includeIdentity,
+            $includeHigherChoice,
+            $dispositionMap,
+            $manualExclusions
         ): array {
             $id = (int) $merit->registration_id;
             $registration = $registrations->get($id);
@@ -626,7 +646,7 @@ final class AllocationVerificationReportService
             ];
         }
 
-        return compact('title','cadre','rows','summary','quotaSummary','meritHeadingLines');
+        return compact('title', 'cadre', 'rows', 'summary', 'quotaSummary', 'meritHeadingLines');
     }
 
     /**
@@ -652,7 +672,10 @@ final class AllocationVerificationReportService
             'disposition_hash' => (string) $disposition['hash'],
         ]);
 
-        return Cache::remember($key, now()->addHours(6), fn (): array =>
+        return Cache::remember(
+            $key,
+            now()->addHours(6),
+            fn (): array =>
             $this->buildCadreSerialMeritUncached($a5)
         );
     }
@@ -834,12 +857,14 @@ final class AllocationVerificationReportService
     {
         $id = $this->a6->currentMeritRunId();
         abort_if($id === null, 409, 'Current finalized Merit source is unavailable.');
+
         return $id;
     }
 
     private function categoryCode(mixed $value): string
     {
         $numeric = $value instanceof CadreCategory ? $value->value : (int) $value;
+
         return CadreCategory::tryFrom($numeric)?->code() ?? '—';
     }
 
@@ -851,6 +876,7 @@ final class AllocationVerificationReportService
         foreach ((array) $merit->all_merit_tech as $abbr => $position) {
             if (filled($position)) $parts[] = strtoupper((string) $abbr).' ('.(int) $position.')';
         }
+
         return $parts === [] ? '—' : implode(', ', $parts);
     }
 
@@ -997,12 +1023,14 @@ final class AllocationVerificationReportService
                 $rows[] = ['abbr' => strtoupper((string) $abbr), 'position' => (int) $position];
             }
         }
+
         return $rows;
     }
 
     private function subjectLabel(mixed $code, Collection $names): string
     {
         if (! filled($code)) return '—';
+
         return (string) $code.' - '.(string) ($names->get($code) ?: 'UNMAPPED');
     }
 
@@ -1079,6 +1107,7 @@ final class AllocationVerificationReportService
         if (($history?->optimization_status ?? null) === 'NO_HIGHER_CHOICE_REMAINS') {
             return 'No higher choice remains after optimization';
         }
+
         return 'Merit position was outside the available posts for all allocation-ready choices.';
     }
 
@@ -1088,6 +1117,7 @@ final class AllocationVerificationReportService
         if (filled($main)) return (string) $main;
 
         $sub = CadreSubMaster::query()->where('sub_cadre_code', $code)->value('post_name');
+
         return filled($sub) ? (string) $sub : '—';
     }
 }

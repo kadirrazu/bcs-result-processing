@@ -9,7 +9,9 @@ use App\Models\TabulationResult;
 
 final class MeritTieReviewService
 {
-    public function __construct(private readonly MeritRankingService $ranking) {}
+    public function __construct(private readonly MeritRankingService $ranking)
+    {
+    }
 
     /** @return array{summary:array<string,array{groups:int,candidates:int}>,groups:array<int,array<string,mixed>>} */
     public function forRun(MeritProcessingRun $run): array
@@ -17,12 +19,12 @@ final class MeritTieReviewService
         $tabRun = (int) data_get($run->source_snapshot, 'tabulation.processing_run_id', 0);
         $rows = TabulationResult::query()->where('processing_run_id', $tabRun)->orderBy('id')->get();
         $merits = MeritResult::query()->where('processing_run_id', $run->id)->get()->keyBy('tabulation_result_id');
-        $registrations = Registration::query()->whereIn('id', $rows->pluck('registration_id'))->get(['id','name'])->keyBy('id');
+        $registrations = Registration::query()->whereIn('id', $rows->pluck('registration_id'))->get(['id', 'name'])->keyBy('id');
         $groups = [];
         $summary = [];
 
         foreach (['common' => 'Common Merit', 'general' => 'General Merit', 'technical' => 'Technical Merit'] as $scope => $label) {
-            $scopeGroups = $this->ranking->businessTieGroups($rows, $scope);
+            $scopeGroups = $this->ranking->businessTieGroups($rows, $scope, $run->ranking_rules[$scope] ?? MeritRankingService::LEGACY);
             $candidateCount = 0;
             foreach ($scopeGroups as $index => $members) {
                 $candidateCount += count($members);
@@ -42,7 +44,7 @@ final class MeritTieReviewService
                         'final_merit_position' => $merit?->{$scope.'_merit_position'},
                     ];
                 }
-                usort($candidateRows, fn (array $a, array $b): int => ($a['final_merit_position'] ?? PHP_INT_MAX) <=> ($b['final_merit_position'] ?? PHP_INT_MAX));
+                usort($candidateRows, fn(array $a, array $b): int => ($a['final_merit_position'] ?? PHP_INT_MAX) <=> ($b['final_merit_position'] ?? PHP_INT_MAX));
                 $groups[] = [
                     'scope' => $scope,
                     'scope_label' => $label,

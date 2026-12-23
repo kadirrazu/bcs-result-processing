@@ -11,7 +11,9 @@ use ZipArchive;
 /** Builds an operator-ready DOCX sample template from the current A5-bound Circular order. */
 final class AllocationA6DocxSampleTemplateService
 {
-    public function __construct(private readonly AllocationA6ReportService $reports) {}
+    public function __construct(private readonly AllocationA6ReportService $reports)
+    {
+    }
 
     /** @return array{0:string,1:string} */
     public function build(AllocationA5Run $a5, ?string $examName = null): array
@@ -86,6 +88,7 @@ final class AllocationA6DocxSampleTemplateService
 
         if ($rows->isEmpty()) {
             $xml .= '<w:tr>'.$this->cell('—', 1050, true).$this->cell('কোনো এন্ট্রি নেই', 8850, false).'</w:tr>';
+
             return $xml.'</w:tbl>';
         }
 
@@ -206,7 +209,7 @@ final class AllocationA6DocxSampleTemplateService
 
     private function banglaNumber(int $number): string
     {
-        return strtr((string) $number, ['0'=>'০','1'=>'১','2'=>'২','3'=>'৩','4'=>'৪','5'=>'৫','6'=>'৬','7'=>'৭','8'=>'৮','9'=>'৯']);
+        return strtr((string) $number, ['0'=>'০', '1'=>'১', '2'=>'২', '3'=>'৩', '4'=>'৪', '5'=>'৫', '6'=>'৬', '7'=>'৭', '8'=>'৮', '9'=>'৯']);
     }
 
     private function contentTypesXml(): string

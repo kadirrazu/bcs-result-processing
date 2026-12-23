@@ -8,7 +8,8 @@ final readonly class MasterDataImportPreviewService
     public function __construct(
         private MasterDataSpreadsheetReader $reader,
         private MasterDataRowValidator $validator,
-    ) {}
+    ) {
+    }
 
     public function preview(MasterDataImportDefinition $definition, string $path): array
     {

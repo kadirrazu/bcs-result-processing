@@ -100,7 +100,11 @@ final class RegistrationImportController extends Controller
         ]);
         if ($wasApproved) {
             RevalidateAndMergeCorrectedImportRows::dispatch(
-                $examinationId, 'registration', (int) $batch->id, $summary['source_rows'], (int) $request->user()->id
+                $examinationId,
+                'registration',
+                (int) $batch->id,
+                $summary['source_rows'],
+                (int) $request->user()->id
             );
         } else {
             ValidateRegistrationImport::dispatch($examinationId, $batch->id);

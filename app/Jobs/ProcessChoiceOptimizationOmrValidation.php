@@ -27,8 +27,15 @@ final class ProcessChoiceOptimizationOmrValidation implements ShouldQueue
     {
         $exam = Examination::query()->findOrFail($this->examinationId);
         $connections->configure($exam);
-        try { $service->validate($this->batchId); } finally { $connections->disconnect(); }
+        try {
+            $service->validate($this->batchId);
+        } finally {
+            $connections->disconnect();
+        }
     }
 
-    public function failed(?Throwable $exception): void { report($exception); }
+    public function failed(?Throwable $exception): void
+    {
+        report($exception);
+    }
 }

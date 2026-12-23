@@ -16,7 +16,8 @@ final class AllocationSeatBreakupPdfReport
     public function __construct(
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly ExaminationContext $examinationContext,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(AllocationSeatBreakupVersion $version): array
@@ -149,6 +150,7 @@ final class AllocationSeatBreakupPdfReport
         if (! is_dir($path) && ! mkdir($path, 0775, true) && ! is_dir($path)) {
             throw new RuntimeException("Unable to create mPDF temp directory [{$path}].");
         }
+
         return $path;
     }
 }

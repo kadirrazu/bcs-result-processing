@@ -8,11 +8,14 @@ use Illuminate\Validation\ValidationException;
 
 final class NonCadreCircularWorkflowService
 {
-    public function __construct(private readonly NonCadreReadinessService $readiness) {}
+    public function __construct(private readonly NonCadreReadinessService $readiness)
+    {
+    }
 
     public function approveImport(int $importId, ?int $actorId): int
     {
         $this->readiness->requireReady();
+
         return DB::connection('exam')->transaction(function () use ($importId, $actorId): int {
             $import = DB::connection('exam')->table('non_cadre_circular_imports')->lockForUpdate()->find($importId);
             if (! $import) abort(404);
@@ -32,6 +35,7 @@ final class NonCadreCircularWorkflowService
             DB::connection('exam')->table('non_cadre_circular_versions')->where('id', $versionId)->update(['total_posts' => count($rows), 'total_seats' => $totalSeats, 'updated_at' => now()]);
             DB::connection('exam')->table('non_cadre_circular_imports')->where('id', $importId)->update(['status' => 'approved', 'approved_by' => $actorId, 'approved_at' => now(), 'approved_version_id' => $versionId, 'updated_at' => now()]);
             $this->audit('circular', 'import_approved', 'circular_version', $versionId, null, ['version' => $next, 'posts' => count($rows), 'seats' => $totalSeats], $actorId);
+
             return $versionId;
         });
     }
@@ -66,6 +70,6 @@ final class NonCadreCircularWorkflowService
 
     private function audit(string $stage, string $action, string $type, int $id, ?array $before, ?array $after, ?int $actorId): void
     {
-        DB::connection('exam')->table('non_cadre_processing_audits')->insert(['stage'=>$stage,'action'=>$action,'entity_type'=>$type,'entity_id'=>$id,'before_payload'=>$before ? json_encode($before) : null,'after_payload'=>$after ? json_encode($after) : null,'actor_id'=>$actorId,'created_at'=>now()]);
+        DB::connection('exam')->table('non_cadre_processing_audits')->insert(['stage'=>$stage, 'action'=>$action, 'entity_type'=>$type, 'entity_id'=>$id, 'before_payload'=>$before ? json_encode($before) : null, 'after_payload'=>$after ? json_encode($after) : null, 'actor_id'=>$actorId, 'created_at'=>now()]);
     }
 }

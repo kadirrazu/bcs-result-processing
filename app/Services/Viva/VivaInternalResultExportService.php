@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\File;
 
 final class VivaInternalResultExportService
 {
-    public function __construct(private readonly AdministrativeXlsxExportService $xlsx) {}
+    public function __construct(private readonly AdministrativeXlsxExportService $xlsx)
+    {
+    }
 
     /** @return array{path:string,filename:string,count:int} */
     public function create(string $scope, string $generatedBy, string $examinationName): array

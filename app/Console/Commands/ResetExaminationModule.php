@@ -32,18 +32,21 @@ final class ResetExaminationModule extends Command
         $examination = $this->resolveExamination();
         if ($examination === null) {
             $this->error('No enabled examination could be resolved.');
+
             return self::FAILURE;
         }
 
         $modules = config('development-module-reset.modules', []);
         if (! is_array($modules) || $modules === []) {
             $this->error('No resettable modules are configured.');
+
             return self::FAILURE;
         }
 
         $moduleKey = $this->selectModule($modules);
         if ($moduleKey === null) {
             $this->warn('Reset cancelled.');
+
             return self::SUCCESS;
         }
 
@@ -71,6 +74,7 @@ final class ResetExaminationModule extends Command
 
         if ($typed !== 'RESET') {
             $this->warn('Confirmation did not match RESET. Nothing was changed.');
+
             return self::SUCCESS;
         }
 
@@ -88,6 +92,7 @@ final class ResetExaminationModule extends Command
             ]);
 
             $this->components->error('Module reset failed: '.$exception->getMessage());
+
             return self::FAILURE;
         } finally {
             $manager->disconnect();
@@ -157,6 +162,7 @@ final class ResetExaminationModule extends Command
 
         if (! $this->input->isInteractive()) {
             $this->error('Pass an examination identifier when running non-interactively.');
+
             return null;
         }
 

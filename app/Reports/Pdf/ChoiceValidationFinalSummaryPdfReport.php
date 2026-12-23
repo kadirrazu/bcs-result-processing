@@ -18,7 +18,8 @@ final class ChoiceValidationFinalSummaryPdfReport
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly ChoiceValidationFinalizedDatasetService $dataset,
         private readonly ExaminationContext $examinationContext,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(): array

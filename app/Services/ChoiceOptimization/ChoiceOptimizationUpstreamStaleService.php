@@ -11,7 +11,8 @@ final class ChoiceOptimizationUpstreamStaleService
     public function __construct(
         private readonly ChoiceValidationFinalizedDatasetService $choices,
         private readonly ChoiceOptimizationHistoricalStalenessService $staleness,
-    ) {}
+    ) {
+    }
 
     /**
      * Choice Optimization is derived from finalized Choice Validation.

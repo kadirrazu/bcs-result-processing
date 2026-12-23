@@ -22,7 +22,8 @@ final class TabulationIndividualPdfReport
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly ExaminationContext $context,
         private readonly TabulationSourceDerivedVerificationService $verificationService,
-    ) {}
+    ) {
+    }
 
     public function generate(TabulationResult $result): array
     {

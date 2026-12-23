@@ -16,7 +16,8 @@ final class CircularAuthorityPreviewPdfReport
     public function __construct(
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly ExaminationContext $examinationContext,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(int $version): array

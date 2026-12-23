@@ -38,5 +38,8 @@ final class ProcessWrittenImport implements ShouldQueue
         }
     }
 
-    public function failed(?Throwable $exception): void { report($exception); }
+    public function failed(?Throwable $exception): void
+    {
+        report($exception);
+    }
 }

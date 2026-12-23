@@ -23,7 +23,8 @@ final class CircularDatasetService
         private readonly CircularEntryValidator $validator,
         private readonly CircularAuditService $audit,
         private readonly \App\Services\Dependencies\DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     public function approveImport(CircularImportBatch $batch, User $actor, ?string $note = null): int
     {
@@ -394,7 +395,7 @@ final class CircularDatasetService
             'status' => $data['status'],
             'note' => $data['note'],
             'special_requirement' => (bool) ($data['special_requirement'] ?? false),
-            'special_requirement_comment' => !empty($data['special_requirement']) ? ($data['special_requirement_comment'] ?? null) : null,
+            'special_requirement_comment' => ! empty($data['special_requirement']) ? ($data['special_requirement_comment'] ?? null) : null,
             'source' => $source,
             'version' => $version,
         ];
@@ -468,7 +469,7 @@ final class CircularDatasetService
             'status' => strtolower((string) $data['status']),
             'note' => $data['note'],
             'special_requirement' => (bool) ($data['special_requirement'] ?? false),
-            'special_requirement_comment' => !empty($data['special_requirement']) ? ($data['special_requirement_comment'] ?? null) : null,
+            'special_requirement_comment' => ! empty($data['special_requirement']) ? ($data['special_requirement_comment'] ?? null) : null,
             'bachelor_subject_codes' => $bachelors,
             'prs_codes' => $prs,
         ];

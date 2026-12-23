@@ -11,7 +11,9 @@ final class VivaReconciliationService
 {
     private const REVIEW_CHUNK = 500;
 
-    public function __construct(private readonly VivaRuleConfig $rules) {}
+    public function __construct(private readonly VivaRuleConfig $rules)
+    {
+    }
 
     public function process(int $runId, int $actorId): VivaReconciliationRun
     {

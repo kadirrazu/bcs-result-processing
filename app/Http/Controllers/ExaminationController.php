@@ -24,7 +24,8 @@ final class ExaminationController extends Controller
         private readonly ListExaminationsQuery $listExaminations,
         private readonly CreateExaminationAction $createExamination,
         private readonly UpdateExaminationAction $updateExamination,
-    ) {}
+    ) {
+    }
 
     public function index(Request $request): View
     {

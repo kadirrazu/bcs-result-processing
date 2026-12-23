@@ -22,7 +22,8 @@ final class ChoiceCandidateRevalidationService
         private readonly ChoiceCandidateTrackResolver $tracks,
         private readonly ChoiceValidationEngine $engine,
         private readonly ChoiceEffectiveSourceResolver $effectiveSource,
-    ) {}
+    ) {
+    }
 
     public function revalidate(ChoiceValidationResult $result, User $actor, ?ChoiceValidationManualCorrection $correction = null): ChoiceValidationResult
     {

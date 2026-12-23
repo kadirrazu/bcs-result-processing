@@ -24,7 +24,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class AllocationA6ReadinessService
 {
-    public function __construct(private readonly AllocationReadinessService $allocationReadiness) {}
+    public function __construct(private readonly AllocationReadinessService $allocationReadiness)
+    {
+    }
     /** @return array<string,mixed> */
     public function inspect(): array
     {

@@ -21,7 +21,7 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::connection('exam')->table('non_cadre_choice_imports', function (Blueprint $table): void {
-            $table->dropColumn(['stored_filename','processed_rows','progress_percent','failure_message','queued_at','started_at','finished_at']);
+            $table->dropColumn(['stored_filename', 'processed_rows', 'progress_percent', 'failure_message', 'queued_at', 'started_at', 'finished_at']);
         });
     }
 };

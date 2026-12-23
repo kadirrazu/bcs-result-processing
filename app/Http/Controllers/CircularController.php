@@ -243,6 +243,7 @@ final class CircularController extends Controller
             $batch = $spreadsheets->stage($request->file('file'), (int) $request->user()->id);
         } catch (\Throwable $exception) {
             report($exception);
+
             return back()->withErrors(['file' => $exception->getMessage()]);
         }
 
@@ -307,6 +308,7 @@ final class CircularController extends Controller
         abort_unless($entry->version === (int) $state->current_version, 404);
         $data = $options->get();
         $data['entry'] = $entry->load('bachelorSubjects', 'prsSubjects');
+
         return view('circular.edit', $data);
     }
 
@@ -329,6 +331,7 @@ final class CircularController extends Controller
     {
         $validated = $request->validate(['correction_reason' => ['required', 'string', 'min:3', 'max:2000']]);
         $datasets->deleteManual($entry, $request->user(), $validated['correction_reason']);
+
         return redirect()->route('circular.view')->with('success', 'Circular entry deleted and audited.');
     }
 
@@ -460,6 +463,7 @@ final class CircularController extends Controller
         $abbreviationMap = $this->circularAbbreviationMap($entries);
 
         $isHistorical = false;
+
         return view('circular.view', compact('state', 'version', 'entries', 'bachelorMap', 'prsMap', 'abbreviationMap', 'isHistorical'));
     }
 

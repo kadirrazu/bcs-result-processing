@@ -32,8 +32,8 @@ return new class extends Migration {
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->index(['ssc_roll','ssc_year','b_date'], 'hist_pun_core_idx');
-            $table->index(['bcs','reg'], 'hist_pun_bcs_reg_idx');
+            $table->index(['ssc_roll', 'ssc_year', 'b_date'], 'hist_pun_core_idx');
+            $table->index(['bcs', 'reg'], 'hist_pun_bcs_reg_idx');
             $table->index('is_lifetime', 'hist_pun_lifetime_idx');
         });
 

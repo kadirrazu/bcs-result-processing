@@ -14,7 +14,8 @@ final class ChoiceOptimizationHistoricalMatchExportService
     public function __construct(
         private readonly SpreadsheetReportWriter $xlsx,
         private readonly DbfReportWriter $dbf,
-    ) {}
+    ) {
+    }
 
     public function export(string $format, string $path): int
     {
@@ -94,6 +95,7 @@ final class ChoiceOptimizationHistoricalMatchExportService
                     if ((string) $match->resolution_status === 'operator_confirmed') {
                         $parts[] = 'Operator Confirmed';
                     }
+
                     return implode(' | ', $parts);
                 })->unique()->implode(' ; ');
 

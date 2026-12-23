@@ -17,7 +17,7 @@ final class AllocationA1FoundationContractTest extends TestCase
         $view = file_get_contents($root.'/resources/views/allocation/index.blade.php');
         $routes = file_get_contents($root.'/routes/allocation.php');
 
-        foreach (['allocation_settings','allocation_seat_breakup_versions','allocation_seat_breakup_rows','allocation_processing_states','allocation_processing_audits'] as $table) {
+        foreach (['allocation_settings', 'allocation_seat_breakup_versions', 'allocation_seat_breakup_rows', 'allocation_processing_states', 'allocation_processing_audits'] as $table) {
             self::assertStringContainsString("->create('{$table}'", $migration);
         }
 

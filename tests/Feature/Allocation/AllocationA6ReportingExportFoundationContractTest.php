@@ -50,7 +50,7 @@ final class AllocationA6ReportingExportFoundationContractTest extends TestCase
         self::assertStringContainsString('implements ShouldQueue', $worker);
         self::assertStringContainsString('ReportExportFileStore', $worker);
 
-        foreach (['[[110_ADMN]]','[[TOTAL_110_ADMN]]','[[ALL_ALLOCATED]]','[[TOTAL_ALLOCATED]]'] as $placeholder) {
+        foreach (['[[110_ADMN]]', '[[TOTAL_110_ADMN]]', '[[ALL_ALLOCATED]]', '[[TOTAL_ALLOCATED]]'] as $placeholder) {
             self::assertStringContainsString($placeholder, $docx);
         }
         self::assertStringContainsString('allocation_a6_export_audits', $reset);
@@ -66,7 +66,7 @@ final class AllocationA6ReportingExportFoundationContractTest extends TestCase
 
         self::assertStringContainsString('candidateDetail', $controller);
         self::assertStringContainsString("->orderBy('merit_position')", $controller);
-        foreach (['Registration','Preliminary','Written','Viva','Tabulation','Choice Validation / Optimization','Merit','Final Allocation &amp; A5 Validity'] as $label) {
+        foreach (['Registration', 'Preliminary', 'Written', 'Viva', 'Tabulation', 'Choice Validation / Optimization', 'Merit', 'Final Allocation &amp; A5 Validity'] as $label) {
             self::assertStringContainsString($label, $detail);
         }
         self::assertStringContainsString('Merit Position (G/T)', $cadre);

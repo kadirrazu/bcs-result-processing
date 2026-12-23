@@ -27,7 +27,8 @@ final class PreviousBcsRepositoryImportService
     public function __construct(
         private readonly PreviousBcsDateNormalizer $dates,
         private readonly PreviousBcsRepositoryAuditService $audit,
-    ) {}
+    ) {
+    }
 
     public function enqueue(int $bcsNumber, UploadedFile $file, int $actorId): PreviousBcsRepositoryDataset
     {
@@ -271,12 +272,14 @@ final class PreviousBcsRepositoryImportService
         $raw = $this->identity($value);
         if ($raw === null || preg_match('/^\d{4}$/', $raw) !== 1) {
             $errors[] = ['field' => $field, 'code' => 'INVALID_YEAR', 'message' => "{$field} must be a four-digit year."];
+
             return null;
         }
 
         $year = (int) $raw;
         if ($year < 1900 || $year > ((int) date('Y') + 1)) {
             $errors[] = ['field' => $field, 'code' => 'INVALID_YEAR_RANGE', 'message' => "{$field} is outside the accepted year range."];
+
             return null;
         }
 
@@ -290,6 +293,7 @@ final class PreviousBcsRepositoryImportService
         }
 
         $raw = trim((string) ($value ?? ''));
+
         return $raw === '' ? null : $raw;
     }
 
@@ -299,6 +303,7 @@ final class PreviousBcsRepositoryImportService
         if ($raw !== null && preg_match('/^(\d+)\.0+$/', $raw, $matches) === 1) {
             $raw = $matches[1];
         }
+
         return $raw;
     }
 
@@ -309,6 +314,7 @@ final class PreviousBcsRepositoryImportService
                 return false;
             }
         }
+
         return true;
     }
 
@@ -345,6 +351,7 @@ final class PreviousBcsRepositoryImportService
         $stream = $zip->getStream('xl/worksheets/sheet1.xml');
         if (! $stream) {
             $zip->close();
+
             return 0;
         }
 

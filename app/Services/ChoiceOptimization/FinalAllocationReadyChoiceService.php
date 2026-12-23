@@ -38,6 +38,7 @@ final class FinalAllocationReadyChoiceService
                 static fn ($code): bool => ! isset($excluded[(string) $code])
             ));
         }
+
         return $base;
     }
 
@@ -91,6 +92,7 @@ final class FinalAllocationReadyChoiceService
             ->where('registration_id', $registrationId)
             ->where('choice_code', $choiceCode)
             ->latest('id')->first();
+
         return $latest && strtoupper((string) $latest->action) === 'EXCLUDE';
     }
 
@@ -100,6 +102,7 @@ final class FinalAllocationReadyChoiceService
         foreach ($this->activeExclusions()->sortKeys() as $registrationId => $codes) {
             foreach ($codes->sort()->values() as $code) $rows[] = [(int) $registrationId, (int) $code];
         }
+
         return hash('sha256', json_encode($rows, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 

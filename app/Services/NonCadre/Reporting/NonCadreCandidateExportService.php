@@ -4,6 +4,7 @@ namespace App\Services\NonCadre\Reporting;
 
 use App\Services\Reporting\DbfReportWriter;
 use App\Services\Reporting\SpreadsheetReportWriter;
+use App\Services\NonCadre\Merit\NonCadreMeritService;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -13,7 +14,8 @@ final class NonCadreCandidateExportService
         private readonly NonCadreReportingService $reports,
         private readonly SpreadsheetReportWriter $xlsx,
         private readonly DbfReportWriter $dbf,
-    ) {}
+    ) {
+    }
 
     /** @return array{0:string,1:string} */
     public function export(string $scope, string $format, string $outputPath, ?callable $progress = null): array
@@ -54,14 +56,16 @@ final class NonCadreCandidateExportService
         $normalized = $rows->map(fn (object $row): array => $this->normalize($row));
         $label = $scope === 'allocated' ? 'Allocated Candidates' : 'Allocation Eligible Candidates';
 
+        $usesNcMerit = NonCadreMeritService::allocationLabel($run) === 'NC Merit';
+        $dbfMeritField = $usesNcMerit ? 'NC_MERIT' : 'COM_MERIT';
         if ($format === 'xlsx') {
-            $headers = ['user','reg','name','cff','em','phc','allocation_ready_choice','common_merit_position','allocation_status','allocated_post_code','allocated_post_name','allocation_basis'];
+            $headers = ['user', 'reg', 'name', 'cff', 'em', 'phc', 'allocation_ready_choice', $usesNcMerit ? 'nc_merit_position' : 'common_merit_position', 'allocation_status', 'allocated_post_code', 'allocated_post_name', 'allocation_basis'];
             $values = $normalized->map(fn (array $row): array => array_values($row));
             $this->xlsx->write(
                 $outputPath,
                 $headers,
                 $values,
-                [1,2,3,4,5,6,7,9,10,11],
+                [1, 2, 3, 4, 5, 6, 7, 9, 10, 11],
                 $progress ? fn (int $current, int $total) => $progress($current, $total, 'Writing XLSX candidate records.') : null,
                 $values->count(),
                 $label,
@@ -75,7 +79,7 @@ final class NonCadreCandidateExportService
                 'EM' => $row['em'],
                 'PHC' => $row['phc'],
                 'ALOC_CH' => $row['allocation_ready_choice'],
-                'COM_MERIT' => $row['common_merit_position'],
+                $dbfMeritField => $row['common_merit_position'],
                 'ALOC_STAT' => $row['allocation_status'],
                 'POST_CODE' => $row['allocated_post_code'],
                 'POST_NAME' => $row['allocated_post_name'],
@@ -83,7 +87,7 @@ final class NonCadreCandidateExportService
             ]);
             $this->dbf->write(
                 $outputPath,
-                $this->dbfFields(),
+                $this->dbfFields($dbfMeritField),
                 $dbfRows,
                 $progress ? fn (int $current, int $total) => $progress($current, $total, 'Writing DBF candidate records.') : null,
                 $dbfRows->count(),
@@ -120,23 +124,26 @@ final class NonCadreCandidateExportService
         ];
     }
 
-    private function yesNo(bool $value): string { return $value ? 'Y' : 'N'; }
+    private function yesNo(bool $value): string
+    {
+        return $value ? 'Y' : 'N';
+    }
 
-    private function dbfFields(): array
+    private function dbfFields(string $dbfMeritField): array
     {
         return [
-            ['name'=>'USER','type'=>'C','length'=>20],
-            ['name'=>'REG','type'=>'C','length'=>20],
-            ['name'=>'NAME','type'=>'C','length'=>100],
-            ['name'=>'CFF','type'=>'C','length'=>1],
-            ['name'=>'EM','type'=>'C','length'=>1],
-            ['name'=>'PHC','type'=>'C','length'=>1],
-            ['name'=>'ALOC_CH','type'=>'C','length'=>254],
-            ['name'=>'COM_MERIT','type'=>'N','length'=>8],
-            ['name'=>'ALOC_STAT','type'=>'C','length'=>12],
-            ['name'=>'POST_CODE','type'=>'C','length'=>50],
-            ['name'=>'POST_NAME','type'=>'C','length'=>254],
-            ['name'=>'ALOC_BASIS','type'=>'C','length'=>10],
+            ['name'=>'USER', 'type'=>'C', 'length'=>20],
+            ['name'=>'REG', 'type'=>'C', 'length'=>20],
+            ['name'=>'NAME', 'type'=>'C', 'length'=>100],
+            ['name'=>'CFF', 'type'=>'C', 'length'=>1],
+            ['name'=>'EM', 'type'=>'C', 'length'=>1],
+            ['name'=>'PHC', 'type'=>'C', 'length'=>1],
+            ['name'=>'ALOC_CH', 'type'=>'C', 'length'=>254],
+            ['name'=>$dbfMeritField, 'type'=>'N', 'length'=>8],
+            ['name'=>'ALOC_STAT', 'type'=>'C', 'length'=>12],
+            ['name'=>'POST_CODE', 'type'=>'C', 'length'=>50],
+            ['name'=>'POST_NAME', 'type'=>'C', 'length'=>254],
+            ['name'=>'ALOC_BASIS', 'type'=>'C', 'length'=>10],
         ];
     }
 }

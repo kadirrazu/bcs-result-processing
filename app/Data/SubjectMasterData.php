@@ -5,7 +5,9 @@ namespace App\Data;
 /** Shared validated data for bachelor and post-related subject master records. */
 final readonly class SubjectMasterData
 {
-    public function __construct(public string $code, public string $name, public bool $isActive) {}
+    public function __construct(public string $code, public string $name, public bool $isActive)
+    {
+    }
 
     /** @param array<string, mixed> $validated */
     public static function fromValidated(array $validated, bool $isActive): self

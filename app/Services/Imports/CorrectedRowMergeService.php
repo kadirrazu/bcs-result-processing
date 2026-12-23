@@ -23,7 +23,9 @@ use RuntimeException;
  */
 final class CorrectedRowMergeService
 {
-    public function __construct(private readonly WrittenSubjectConfig $writtenSubjects) {}
+    public function __construct(private readonly WrittenSubjectConfig $writtenSubjects)
+    {
+    }
 
     /** @param list<int> $sourceRows */
     public function merge(string $module, int $batchId, array $sourceRows, int $actorId): array
@@ -429,6 +431,7 @@ final class CorrectedRowMergeService
         foreach ($warnings as $warning) {
             $parts[] = '[IMPORT WARNING] '.$warning;
         }
+
         return implode(PHP_EOL, $parts);
     }
 

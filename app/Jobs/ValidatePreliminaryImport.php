@@ -38,7 +38,11 @@ final class ValidatePreliminaryImport implements ShouldQueue
         try {
             $batch = $service->validate($this->batchId);
             $audit->recordByActorId(
-                'MARK_IMPORT_VALIDATED', $this->actorId, 'staged', 'validated', null,
+                'MARK_IMPORT_VALIDATED',
+                $this->actorId,
+                'staged',
+                'validated',
+                null,
                 [
                     'valid_rows' => (int) $batch->valid_rows,
                     'warning_rows' => (int) $batch->warning_rows,

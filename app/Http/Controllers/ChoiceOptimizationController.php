@@ -53,8 +53,7 @@ final class ChoiceOptimizationController extends Controller
         ChoiceValidationFinalizedDatasetService $finalizedChoices,
         ChoiceOptimizationHistoricalInputService $historicalInput,
         FinalAllocationReadyChoiceService $finalAllocationReadyChoices,
-    ): View
-    {
+    ): View {
         $setting = $settings->setting();
         $upstreamStale->synchronize();
 
@@ -95,7 +94,8 @@ final class ChoiceOptimizationController extends Controller
                 ->whereNotNull('current_effective_dataset_id')
                 ->orderBy('bcs_number')
                 ->get()
-                ->filter(fn (PreviousBcsRepository $repository): bool =>
+                ->filter(
+                    fn (PreviousBcsRepository $repository): bool =>
                     $repository->currentEffectiveDataset?->status === 'effective'
                     && filled($repository->currentEffectiveDataset?->dataset_hash)
                 )
@@ -254,6 +254,7 @@ final class ChoiceOptimizationController extends Controller
             ->when($status !== '' && $status !== 'all', function ($q) use ($status): void {
                 if ($status === 'warning') {
                     $q->whereRaw('JSON_LENGTH(COALESCE(validation_warnings, JSON_ARRAY())) > 0');
+
                     return;
                 }
 
@@ -262,6 +263,7 @@ final class ChoiceOptimizationController extends Controller
                         $confirmed->whereNotNull('decision_resolved_at')
                             ->orWhereNotNull('resolved_at');
                     });
+
                     return;
                 }
 
@@ -309,7 +311,13 @@ final class ChoiceOptimizationController extends Controller
         $remainingOperatorReviews = $this->remainingOmrOperatorReviews((int) $batch->id);
 
         return view('choice-optimization.omr-show', compact(
-            'batch', 'rows', 'status', 'search', 'validatedChoiceMap', 'registrationChoiceMap', 'candidateContextMap',
+            'batch',
+            'rows',
+            'status',
+            'search',
+            'validatedChoiceMap',
+            'registrationChoiceMap',
+            'candidateContextMap',
             'remainingOperatorReviews'
         ));
     }

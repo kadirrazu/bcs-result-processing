@@ -18,7 +18,8 @@ final class ChoiceValidationReadinessService
         private readonly CircularFinalizedDatasetService $circular,
         private readonly ChoiceValidationVivaStaleService $vivaStale,
         private readonly ChoiceValidationCircularStaleService $circularStale,
-    ) {}
+    ) {
+    }
 
     /**
      * @return array{

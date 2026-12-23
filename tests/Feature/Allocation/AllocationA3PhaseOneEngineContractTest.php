@@ -12,11 +12,11 @@ final class AllocationA3PhaseOneEngineContractTest extends TestCase
     {
         $migration = file_get_contents(database_path('examination-migrations/2026_09_02_231500_create_allocation_phase_one_engine.php'));
         $reset = file_get_contents(config_path('development-module-reset.php'));
-        foreach (['allocation_runs','allocation_results','allocation_seat_ledgers','allocation_decision_events'] as $table) {
+        foreach (['allocation_runs', 'allocation_results', 'allocation_seat_ledgers', 'allocation_decision_events'] as $table) {
             self::assertStringContainsString("->create('{$table}'", $migration);
             self::assertStringContainsString("'{$table}'", $reset);
         }
-        foreach (['phase1_output_hash','seat_ledger_hash','allocation_basis','movement_type','decision_status'] as $field) {
+        foreach (['phase1_output_hash', 'seat_ledger_hash', 'allocation_basis', 'movement_type', 'decision_status'] as $field) {
             self::assertStringContainsString($field, $migration);
         }
     }
@@ -41,7 +41,7 @@ final class AllocationA3PhaseOneEngineContractTest extends TestCase
     public function phase_one_commit_is_blocked_until_determinism_and_hard_invariants_pass(): void
     {
         $service = file_get_contents(app_path('Services/Allocation/AllocationPhaseOneService.php'));
-        foreach (['DETERMINISM_CHECK','ALLOCATION_PHASE1_NON_DETERMINISTIC_OUTPUT','assertInvariants','INVARIANT_ONE_CADRE_PER_CANDIDATE_FAILED','INVARIANT_CHOICE_MEMBERSHIP_FAILED','INVARIANT_QUOTA_ENTITLEMENT_FAILED','INVARIANT_SEAT_CAPACITY_FAILED','INVARIANT_NEGATIVE_SEAT_FAILED','INVARIANT_SEAT_CONSERVATION_FAILED','ALLOCATION_INPUT_CHANGED_DURING_PHASE1'] as $needle) {
+        foreach (['DETERMINISM_CHECK', 'ALLOCATION_PHASE1_NON_DETERMINISTIC_OUTPUT', 'assertInvariants', 'INVARIANT_ONE_CADRE_PER_CANDIDATE_FAILED', 'INVARIANT_CHOICE_MEMBERSHIP_FAILED', 'INVARIANT_QUOTA_ENTITLEMENT_FAILED', 'INVARIANT_SEAT_CAPACITY_FAILED', 'INVARIANT_NEGATIVE_SEAT_FAILED', 'INVARIANT_SEAT_CONSERVATION_FAILED', 'ALLOCATION_INPUT_CHANGED_DURING_PHASE1'] as $needle) {
             self::assertStringContainsString($needle, $service);
         }
     }

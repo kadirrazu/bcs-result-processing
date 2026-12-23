@@ -17,7 +17,8 @@ final class CircularFinalSummaryPdfReport
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly CircularFinalizedDatasetService $dataset,
         private readonly ExaminationContext $examinationContext,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(): array

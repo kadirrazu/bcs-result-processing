@@ -15,6 +15,7 @@ final class WrittenStatusPresenter
         if ($status instanceof UnitEnum) {
             return $status->name;
         }
+
         return $status === null ? null : (string) $status;
     }
 

@@ -4,15 +4,15 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         $schema = Schema::connection('exam');
 
         if ($schema->hasTable('choice_optimization_consolidated_historical_recommendations')) {
             $required = ['registration_id', 'current_reg', 'previous_bcs_number', 'cadre', 'consolidation_status', 'sources', 'conflict_cadres', 'generated_at'];
-            $complete = collect($required)->every(fn (string $column): bool =>
+            $complete = collect($required)->every(
+                fn (string $column): bool =>
                 $schema->hasColumn('choice_optimization_consolidated_historical_recommendations', $column)
             );
 

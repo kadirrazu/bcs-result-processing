@@ -133,6 +133,7 @@ final class WrittenReconciliationService
                 $out[(int) $row->category] = (int) $row->aggregate;
             }
         }
+
         return $out;
     }
 

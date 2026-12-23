@@ -60,7 +60,7 @@ final class ChoiceOptimizationRunComponentSelectionContractTest extends TestCase
         $this->assertStringContainsString('$this->includeSecondaryChoice ?? true', $job);
         $this->assertStringContainsString('input->snapshot($includeSecondaryChoice)', $optimization);
         $this->assertStringContainsString('input->snapshot($includeSecondaryChoice)', $finalization);
-        $this->assertStringContainsString("$" . "components['secondary_choice'] ?? true", $finalization);
+        $this->assertStringContainsString("$"."components['secondary_choice'] ?? true", $finalization);
         $this->assertStringContainsString('$includeSecondaryChoice ? (int) ChoiceOptimizationEffectiveChoice::query()->count() : 0', $input);
     }
 }

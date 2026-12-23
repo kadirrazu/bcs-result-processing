@@ -12,7 +12,8 @@ final class RegistrationRowNormalizer
     public function __construct(
         private readonly RegistrationBusinessRuleNormalizer $businessRules,
         private readonly RegistrationQuotaResolver $quotaResolver,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $row

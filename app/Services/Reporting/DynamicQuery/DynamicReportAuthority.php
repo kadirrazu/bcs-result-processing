@@ -21,7 +21,8 @@ final class DynamicReportAuthority
     public function __construct(
         private readonly \App\Services\ChoiceOptimization\FinalAllocationReadyChoiceService $finalChoices,
         private readonly \App\Services\Allocation\AllocationA6ReadinessService $allocationReadiness,
-    ) {}
+    ) {
+    }
 
 
     /**
@@ -195,6 +196,7 @@ final class DynamicReportAuthority
 
         unset($authority['warnings']);
         $authority['warnings'] = $warnings;
+
         return $authority;
     }
 }

@@ -26,7 +26,7 @@ final class ResearchStatisticsReportingContractTest extends TestCase
         $this->assertStringContainsString('WrittenProcessingStatus::ResultFinalized', $service);
         $this->assertStringContainsString('applyPublishedOnly', $service);
         $this->assertStringContainsString('EDUCATION_PARENT_CADRES = [610, 620, 630, 640, 660]', $service);
-        foreach (["'Below 21'","'21-23'","'24-26'","'27-29'","'30 and above'"] as $bucket) $this->assertStringContainsString($bucket,$service);
+        foreach (["'Below 21'", "'21-23'", "'24-26'", "'27-29'", "'30 and above'"] as $bucket) $this->assertStringContainsString($bucket, $service);
         $this->assertStringContainsString('Top 10 Educational Institutions by Recommended Candidates', $service);
         $this->assertStringContainsString("route('examination-reports.research-statistics.show'", $landing);
         $this->assertStringContainsString("route('examination-reports.research-statistics.pdf'", $show);

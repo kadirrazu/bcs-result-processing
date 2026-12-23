@@ -33,8 +33,15 @@ final class ProcessWrittenRules implements ShouldQueue
         try {
             $run = $service->process($this->runId, $this->actorId);
             $actor = User::query()->findOrFail($this->actorId);
-            $audit->record('WRITTEN_RULE_PROCESSING_COMPLETED', $actor, 'reconciliation_generated', 'processing_ready', null,
-                summary: ['processed_rows' => (int) $run->processed_rows], processingRunId: $run->id);
+            $audit->record(
+                'WRITTEN_RULE_PROCESSING_COMPLETED',
+                $actor,
+                'reconciliation_generated',
+                'processing_ready',
+                null,
+                summary: ['processed_rows' => (int) $run->processed_rows],
+                processingRunId: $run->id
+            );
         } catch (Throwable $e) {
             $actor = User::query()->find($this->actorId);
             if ($actor !== null) {

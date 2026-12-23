@@ -102,6 +102,7 @@ final class PreliminaryController extends Controller
     {
         $this->authorize('viewAny', PreliminaryResult::class);
         $rows = $batch->stagingRows()->whereIn('validation_status', ['invalid', 'warning', 'identity_conflict'])->orderBy('source_row')->paginate(100);
+
         return view('preliminary.import-result', [
             'record' => $batch,
             'rows' => $rows,
@@ -141,7 +142,11 @@ final class PreliminaryController extends Controller
         ]);
         if ($wasApproved) {
             RevalidateAndMergeCorrectedImportRows::dispatch(
-                $examinationId, 'preliminary', (int) $batch->id, $summary['source_rows'], (int) $request->user()->id
+                $examinationId,
+                'preliminary',
+                (int) $batch->id,
+                $summary['source_rows'],
+                (int) $request->user()->id
             );
         } else {
             ValidatePreliminaryImport::dispatch($examinationId, $batch->id, (int) $request->user()->id);
@@ -169,6 +174,7 @@ final class PreliminaryController extends Controller
         $batch->update(['status' => 'validation_queued', 'progress_percent' => 0, 'failure_message' => null]);
         ValidatePreliminaryImport::dispatch($examinationId, $batch->id, $request->user()->id);
         $audit->record('MARK_VALIDATION_QUEUED', $request->user(), $before, 'validation_queued', null, batchId: $batch->id);
+
         return back()->with('success', 'Preliminary validation queued.');
     }
 
@@ -182,6 +188,7 @@ final class PreliminaryController extends Controller
         $batch->update(['status' => 'approval_queued', 'progress_percent' => 0, 'failure_message' => null]);
         ApprovePreliminaryImport::dispatch($examinationId, $batch->id, $request->user()->id);
         $audit->record('MARK_APPROVAL_QUEUED', $request->user(), $before, 'approval_queued', null, batchId: $batch->id);
+
         return back()->with('success', 'Eligible preliminary rows queued for approval and merge.');
     }
 
@@ -189,6 +196,7 @@ final class PreliminaryController extends Controller
     {
         $this->authorize('viewAny', PreliminaryResult::class);
         $batch->refresh();
+
         return response()->json([
             'id' => $batch->id, 'status' => $batch->status, 'total_rows' => (int) $batch->total_rows,
             'processed_rows' => (int) $batch->processed_rows, 'staged_rows' => (int) $batch->staged_rows,
@@ -221,6 +229,7 @@ final class PreliminaryController extends Controller
                 }
             }, 'id');
         unset($file);
+
         return response()->download($path, $filename, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store, no-cache, must-revalidate'])->deleteFileAfterSend(true);
     }
 
@@ -232,15 +241,25 @@ final class PreliminaryController extends Controller
         $beforeStatus = $state->status instanceof \BackedEnum ? $state->status->value : (string) $state->status;
         $generated = $service->generate((int) $request->user()->id);
         $audit->record(
-            'PRESENT_ABSENT_REPORT_GENERATED', $request->user(), $beforeStatus, PreliminaryProcessingStatus::ReconciliationGenerated->value,
-            null, $generated['summary'], null, $generated['summary'], batchId: $state->latest_import_batch_id, processingRunId: $generated['report']->id,
+            'PRESENT_ABSENT_REPORT_GENERATED',
+            $request->user(),
+            $beforeStatus,
+            PreliminaryProcessingStatus::ReconciliationGenerated->value,
+            null,
+            $generated['summary'],
+            null,
+            $generated['summary'],
+            batchId: $state->latest_import_batch_id,
+            processingRunId: $generated['report']->id,
         );
+
         return redirect()->route('preliminary.reconciliation.show', $generated['report'])->with('success', 'Present / absent reconciliation generated.');
     }
 
     public function reconciliation(PreliminaryReconciliationReport $report): View
     {
         $this->authorize('viewAny', PreliminaryResult::class);
+
         return view('preliminary.reconciliation', ['report' => $report, 'summary' => $report->summary]);
     }
 
@@ -629,6 +648,7 @@ final class PreliminaryController extends Controller
             $summary = $documents->fill($validated['template_file']->getRealPath(), $outputPath, $replacements);
         } catch (\Throwable $exception) {
             report($exception);
+
             return back()->with('error', 'The Word template could not be filled. Please check that it is a valid .docx file and try again.');
         }
 
@@ -858,6 +878,7 @@ final class PreliminaryController extends Controller
         } catch (\RuntimeException $e) {
             return back()->withErrors(['status' => $e->getMessage()]);
         }
+
         return back()->with('success', 'Preliminary candidate disposition updated with audit trail. Reconciliation, distribution/cut-off review and finalization must be regenerated as applicable.');
     }
 
@@ -865,31 +886,48 @@ final class PreliminaryController extends Controller
     {
         $this->authorize('viewAny', PreliminaryResult::class);
         $rows = $this->dispositionQuery((string) $request->query('status', 'all'), (string) $request->query('search', ''))->get();
-        $book = new Spreadsheet(); $sheet = $book->getActiveSheet(); $sheet->setTitle('Preliminary Dispositions');
-        $headers = ['User ID','Registration','Name','Preliminary Status','Mark','Reason / Source Note'];
-        foreach ($headers as $i => $header) { $sheet->setCellValue([$i + 1, 1], $header); }
+        $book = new Spreadsheet();
+        $sheet = $book->getActiveSheet();
+        $sheet->setTitle('Preliminary Dispositions');
+        $headers = ['User ID', 'Registration', 'Name', 'Preliminary Status', 'Mark', 'Reason / Source Note'];
+        foreach ($headers as $i => $header) {
+            $sheet->setCellValue([$i + 1, 1], $header);
+        }
         $r = 2;
         foreach ($rows as $row) {
-            $values = [$row->user_id,$row->reg,$row->name,$row->preliminary_status,$row->mark,$row->last_edit_reason ?: $row->raw_candidate_status];
-            foreach ($values as $i => $value) { $sheet->setCellValueExplicit([$i + 1, $r], (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING); }
+            $values = [$row->user_id, $row->reg, $row->name, $row->preliminary_status, $row->mark, $row->last_edit_reason ?: $row->raw_candidate_status];
+            foreach ($values as $i => $value) {
+                $sheet->setCellValueExplicit([$i + 1, $r], (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            }
             $r++;
         }
-        foreach (range('A','F') as $column) { $sheet->getColumnDimension($column)->setAutoSize(true); }
-        $dir = storage_path('app/private/preliminary'); File::ensureDirectoryExists($dir);
+        foreach (range('A', 'F') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+        $dir = storage_path('app/private/preliminary');
+        File::ensureDirectoryExists($dir);
         $path = $dir.'/preliminary-cancelled-withheld-'.now()->format('Ymd-His').'.xlsx';
-        (new Xlsx($book))->save($path); $book->disconnectWorksheets();
+        (new Xlsx($book))->save($path);
+        $book->disconnectWorksheets();
+
         return response()->download($path, basename($path))->deleteFileAfterSend(true);
     }
 
     public function dispositionsCsv(Request $request): StreamedResponse
     {
         $this->authorize('viewAny', PreliminaryResult::class);
-        $status = (string) $request->query('status', 'all'); $search = (string) $request->query('search', '');
+        $status = (string) $request->query('status', 'all');
+        $search = (string) $request->query('search', '');
+
         return response()->streamDownload(function () use ($status, $search): void {
-            $out = fopen('php://output', 'wb'); fputcsv($out, ['User ID','Registration','Name','Preliminary Status','Mark','Reason / Source Note']);
+            $out = fopen('php://output', 'wb');
+            fputcsv($out, ['User ID', 'Registration', 'Name', 'Preliminary Status', 'Mark', 'Reason / Source Note']);
             $this->dispositionQuery($status, $search)->orderBy('p.id')->chunk(1000, function ($rows) use ($out): void {
-                foreach ($rows as $row) { fputcsv($out, [$row->user_id,$row->reg,$row->name,$row->preliminary_status,$row->mark,$row->last_edit_reason ?: $row->raw_candidate_status]); }
-            }); fclose($out);
+                foreach ($rows as $row) {
+                    fputcsv($out, [$row->user_id, $row->reg, $row->name, $row->preliminary_status, $row->mark, $row->last_edit_reason ?: $row->raw_candidate_status]);
+                }
+            });
+            fclose($out);
         }, 'preliminary-cancelled-withheld-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
@@ -902,14 +940,14 @@ final class PreliminaryController extends Controller
             ->join('registrations as r', 'r.id', '=', 'p.registration_id')
             ->when(
                 ! $allowActiveSearch,
-                fn ($q) => $q->whereIn('p.candidate_status', ['cancelled','withheld'])
+                fn ($q) => $q->whereIn('p.candidate_status', ['cancelled', 'withheld'])
             )
-            ->when(in_array($status, ['cancelled','withheld'], true), fn ($q) => $q->where('p.candidate_status', $status))
+            ->when(in_array($status, ['cancelled', 'withheld'], true), fn ($q) => $q->where('p.candidate_status', $status))
             ->when($search !== '', function ($q) use ($search): void {
                 $needle = '%'.$search.'%';
                 $q->where(fn ($x) => $x->where('p.reg', 'like', $needle)->orWhere('p.user_id', 'like', $needle)->orWhere('r.name', 'like', $needle));
             })
-            ->select(['p.id','p.user_id','p.reg','r.name','p.mark','p.raw_candidate_status','p.last_edit_reason'])
+            ->select(['p.id', 'p.user_id', 'p.reg', 'r.name', 'p.mark', 'p.raw_candidate_status', 'p.last_edit_reason'])
             ->selectRaw('p.candidate_status as preliminary_status')
             ->orderBy('p.reg');
     }
@@ -923,6 +961,7 @@ final class PreliminaryController extends Controller
             ->when($search !== '', fn ($q) => $q->where(fn ($x) => $x->where('reg', $search)->orWhere('user_id', $search)))
             ->when(in_array($status, ['active', 'cancelled', 'withheld', 'expelled'], true), fn ($q) => $q->where('candidate_status', $status))
             ->orderBy('reg')->paginate(100)->withQueryString();
+
         return view('preliminary.results', compact('results', 'search', 'status'));
     }
 
@@ -931,6 +970,7 @@ final class PreliminaryController extends Controller
         $this->authorize('process', PreliminaryResult::class);
         $registration = DB::connection('exam')->table('registrations')->where('id', $result->registration_id)->first(['name', 'cadre_category']);
         $audits = PreliminaryProcessingAudit::query()->where('preliminary_result_id', $result->id)->latest('id')->limit(25)->get();
+
         return view('preliminary.edit', [
             'result' => $result,
             'registration' => $registration,
@@ -959,20 +999,28 @@ final class PreliminaryController extends Controller
             $validated['reason'],
             $request->user(),
         );
+
         return redirect()->route('preliminary.results.edit', $result)
             ->with('success', 'Preliminary record updated and the previous values were kept in the audit history. Result-processing steps now need to be generated again.');
     }
 
     private function csvMessages(mixed $value): string
     {
-        if ($value === null || $value === '') { return ''; }
-        if (is_array($value)) { return implode(' | ', array_map('strval', $value)); }
+        if ($value === null || $value === '') {
+            return '';
+        }
+        if (is_array($value)) {
+            return implode(' | ', array_map('strval', $value));
+        }
         $decoded = json_decode((string) $value, true);
+
         return is_array($decoded) ? implode(' | ', array_map('strval', $decoded)) : (string) $value;
     }
 
     private function categoryLabel(int $value): string
     {
-        return match ($value) { 1 => 'GG', 2 => 'TT', 3 => 'GT', default => (string) $value };
+        return match ($value) {
+            1 => 'GG', 2 => 'TT', 3 => 'GT', default => (string) $value
+        };
     }
 }

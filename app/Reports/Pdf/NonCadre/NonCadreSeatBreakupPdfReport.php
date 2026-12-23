@@ -18,7 +18,8 @@ final class NonCadreSeatBreakupPdfReport
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly NonCadreSeatBreakupService $service,
         private readonly ExaminationContext $context,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(int $versionId): array
@@ -103,6 +104,7 @@ final class NonCadreSeatBreakupPdfReport
         if (! is_dir($path) && ! mkdir($path, 0775, true) && ! is_dir($path)) {
             throw new RuntimeException('Unable to create mPDF temp directory.');
         }
+
         return $path;
     }
 }

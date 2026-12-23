@@ -19,7 +19,8 @@ final class ChoiceManualCorrectionService
         private readonly ChoiceColumnResolver $columns,
         private readonly ChoiceEffectiveSourceResolver $effectiveSource,
         private readonly \App\Services\Dependencies\DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     /** @param array<string,mixed> $input */
     public function correct(ChoiceValidationResult $result, array $input, User $actor, Request $request): array

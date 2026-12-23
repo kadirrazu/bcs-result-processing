@@ -12,7 +12,8 @@ final class ChoiceOptimizationHistoricalReviewService
 {
     public function __construct(
         private readonly ChoiceOptimizationHistoricalStalenessService $staleness,
-    ) {}
+    ) {
+    }
     public function resolve(
         ChoiceOptimizationHistoricalSource $source,
         ChoiceOptimizationHistoricalMatch $match,

@@ -18,7 +18,9 @@ use Throwable;
 
 final class ChoiceInvalidRowCorrectionService
 {
-    public function __construct(private readonly ChoiceColumnResolver $columns) {}
+    public function __construct(private readonly ChoiceColumnResolver $columns)
+    {
+    }
 
     /** @return list<string> */
     public function correctionHeaders(ChoiceValidationImportBatch $batch): array
@@ -62,6 +64,7 @@ final class ChoiceInvalidRowCorrectionService
         }
 
         $writer->close();
+
         return $rows->count();
     }
 
@@ -254,7 +257,10 @@ final class ChoiceInvalidRowCorrectionService
                 break;
             }
         } finally {
-            try { $reader->close(); } catch (Throwable) {}
+            try {
+                $reader->close();
+            } catch (Throwable) {
+            }
         }
 
         return $entries;
@@ -267,12 +273,14 @@ final class ChoiceInvalidRowCorrectionService
                 return false;
             }
         }
+
         return true;
     }
 
     private function sourceText(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 
@@ -282,6 +290,7 @@ final class ChoiceInvalidRowCorrectionService
         if ($value !== null && preg_match('/^\d+\.0$/', $value) === 1) {
             $value = substr($value, 0, -2);
         }
+
         return $value;
     }
 }

@@ -21,7 +21,8 @@ class ExaminationConnectionManager
     public function __construct(
         private readonly DatabaseManager $database,
         private readonly Filesystem $files,
-    ) {}
+    ) {
+    }
 
     /**
      * Configure the runtime connection for the supplied examination.

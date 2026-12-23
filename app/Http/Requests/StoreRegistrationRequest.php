@@ -54,7 +54,7 @@ class StoreRegistrationRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $nullable = ['national_id','father_name','mother_name','name_bn','father_name_bn','mother_name_bn','birth_date','ssc_roll','ssc_year','hsc_roll','hsc_year','graduation_year','sex_code','district_code','division_code','university_code','bachelor_subject_code','post_related_subject_code','has_ff_quota','has_em_quota','has_phc_quota','comment'];
+        $nullable = ['national_id', 'father_name', 'mother_name', 'name_bn', 'father_name_bn', 'mother_name_bn', 'birth_date', 'ssc_roll', 'ssc_year', 'hsc_roll', 'hsc_year', 'graduation_year', 'sex_code', 'district_code', 'division_code', 'university_code', 'bachelor_subject_code', 'post_related_subject_code', 'has_ff_quota', 'has_em_quota', 'has_phc_quota', 'comment'];
         $values = [];
         foreach ($nullable as $field) {
             $value = $this->input($field);
@@ -76,6 +76,7 @@ class StoreRegistrationRequest extends FormRequest
     private function registrationId(): ?int
     {
         $registration = $this->route('registration');
+
         return $registration instanceof Registration ? $registration->getKey() : null;
     }
 }

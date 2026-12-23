@@ -146,6 +146,7 @@ return [
                 'merit_results',
                 'merit_processing_runs',
                 'merit_processing_states',
+                'merit_ranking_settings',
             ],
             'downstream' => ['Allocation'],
         ],

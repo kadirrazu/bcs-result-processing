@@ -153,7 +153,10 @@ final class PreliminaryImportService
             return $batch->refresh();
         } catch (Throwable $exception) {
             if ($reader !== null) {
-                try { $reader->close(); } catch (Throwable) {}
+                try {
+                    $reader->close();
+                } catch (Throwable) {
+                }
             }
 
             $batch->update([
@@ -218,6 +221,7 @@ final class PreliminaryImportService
         $stream = $zip->getStream('xl/worksheets/sheet1.xml');
         if ($stream === false) {
             $zip->close();
+
             return 0;
         }
 
@@ -235,6 +239,7 @@ final class PreliminaryImportService
     private function normalizeUser(mixed $value): ?string
     {
         $value = strtoupper(trim((string) ($value ?? '')));
+
         return $value === '' ? null : $value;
     }
 
@@ -244,6 +249,7 @@ final class PreliminaryImportService
         if (str_ends_with($value, '.0')) {
             $value = substr($value, 0, -2);
         }
+
         return $value === '' ? null : $value;
     }
 
@@ -252,12 +258,14 @@ final class PreliminaryImportService
         if ($value === null || trim((string) $value) === '') {
             return null;
         }
+
         return trim((string) $value);
     }
 
     private function nullable(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 }

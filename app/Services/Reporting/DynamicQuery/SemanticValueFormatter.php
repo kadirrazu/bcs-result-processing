@@ -14,7 +14,8 @@ final class SemanticValueFormatter
     public function __construct(
         private readonly FinalAllocationReadyChoiceService $finalChoices,
         private readonly SemanticLookupRegistry $lookups,
-    ) {}
+    ) {
+    }
 
     /** @var array<string,string>|null */
     private ?array $cadreLabels = null;
@@ -75,12 +76,14 @@ final class SemanticValueFormatter
         if ($formatter === 'choice_csv') {
             $codes = array_values(array_filter(array_map('trim', explode(',', (string) $value)), static fn (string $code): bool => $code !== ''));
             if ($codes === []) return '—';
+
             return implode(' > ', array_map(fn ($code): string => $this->cadreLabels()[(string) $code] ?? (string) $code, $codes));
         }
 
         if ($formatter === 'choice_codes') {
             $codes = is_array($value) ? $value : json_decode((string) $value, true);
             if (! is_array($codes) || $codes === []) return '—';
+
             return implode(' > ', array_map(fn ($code): string => $this->cadreLabels()[(string) $code] ?? (string) $code, array_values($codes)));
         }
 
@@ -94,6 +97,7 @@ final class SemanticValueFormatter
                 $codes = array_values(array_filter($codes, static fn ($code): bool => ! isset($excluded[(string) $code])));
             }
             if ($codes === []) return '—';
+
             return implode(' > ', array_map(fn ($code): string => $this->cadreLabels()[(string) $code] ?? (string) $code, $codes));
         }
 
@@ -116,6 +120,7 @@ final class SemanticValueFormatter
                 true
             );
         }
+
         return $this->activeExclusionMap = $map;
     }
 

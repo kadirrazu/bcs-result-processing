@@ -14,7 +14,8 @@ final class PreliminaryResultEditService
     public function __construct(
         private readonly PreliminaryRowInterpreter $interpreter,
         private readonly PreliminaryAuditService $audit,
-    ) {}
+    ) {
+    }
 
     public function update(
         PreliminaryResult $result,
@@ -23,8 +24,7 @@ final class PreliminaryResultEditService
         string $status,
         string $reason,
         User $actor,
-    ): PreliminaryResult
-    {
+    ): PreliminaryResult {
         $interpreted = $this->interpreter->interpret($mark, $sourceNote);
         if ($interpreted['errors'] !== []) {
             throw ValidationException::withMessages(['mark' => $interpreted['errors']]);
@@ -48,7 +48,14 @@ final class PreliminaryResultEditService
         $stateBefore = $state->status instanceof \BackedEnum ? $state->status->value : (string) $state->status;
 
         DB::connection('exam')->transaction(function () use (
-            $result, $interpreted, $rawStatus, $validationStatus, $status, $reason, $actor, $state
+            $result,
+            $interpreted,
+            $rawStatus,
+            $validationStatus,
+            $status,
+            $reason,
+            $actor,
+            $state
         ): void {
             $result->update([
                 'mark' => $interpreted['mark'],

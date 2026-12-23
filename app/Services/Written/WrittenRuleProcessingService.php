@@ -12,7 +12,9 @@ use Throwable;
 /** Applies attendance, paper-crash, totals, track PASS/FAIL and qualified-track preview rules. */
 final class WrittenRuleProcessingService
 {
-    public function __construct(private readonly WrittenSubjectConfig $subjects) {}
+    public function __construct(private readonly WrittenSubjectConfig $subjects)
+    {
+    }
 
     public function process(int $runId, int $actorId): WrittenProcessingRun
     {
@@ -280,6 +282,7 @@ final class WrittenRuleProcessingService
                 'expelled' => 'EXPELLED',
                 default => 'EXCLUDED_BY_STATUS',
             };
+
             return [
                 'status' => 'not_applicable',
                 'actual_total' => null,

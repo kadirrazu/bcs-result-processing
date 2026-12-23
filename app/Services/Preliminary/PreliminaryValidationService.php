@@ -10,7 +10,9 @@ use Throwable;
 /** Validates staged preliminary rows against registration identity in set-oriented chunks. */
 final class PreliminaryValidationService
 {
-    public function __construct(private readonly PreliminaryRowInterpreter $interpreter) {}
+    public function __construct(private readonly PreliminaryRowInterpreter $interpreter)
+    {
+    }
 
     public function validate(int $batchId): PreliminaryImportBatch
     {
@@ -48,8 +50,17 @@ final class PreliminaryValidationService
                 ->where('batch_id', $batchId)
                 ->orderBy('id')
                 ->chunkById($chunkSize, function ($rows) use (
-                    $batch, $batchId, $duplicateRegs, $duplicateUsers, $total, $writeChunk,
-                    &$processed, &$valid, &$warnings, &$invalid, &$identityConflicts
+                    $batch,
+                    $batchId,
+                    $duplicateRegs,
+                    $duplicateUsers,
+                    $total,
+                    $writeChunk,
+                    &$processed,
+                    &$valid,
+                    &$warnings,
+                    &$invalid,
+                    &$identityConflicts
                 ): void {
                     $regs = $rows->pluck('reg')->filter()->unique()->values()->all();
                     $users = $rows->pluck('user_id')->filter()->unique()->values()->all();
@@ -58,7 +69,9 @@ final class PreliminaryValidationService
                         ? collect()
                         : DB::connection('exam')->table('registrations')
                             ->where(function ($query) use ($regs, $users): void {
-                                if ($regs !== []) { $query->whereIn('reg', $regs); }
+                                if ($regs !== []) {
+                                    $query->whereIn('reg', $regs);
+                                }
                                 if ($users !== []) {
                                     $regs !== [] ? $query->orWhereIn('user_id', $users) : $query->whereIn('user_id', $users);
                                 }

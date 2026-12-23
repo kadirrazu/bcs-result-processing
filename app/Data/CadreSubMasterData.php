@@ -12,7 +12,8 @@ final readonly class CadreSubMasterData
         public string $postNameBn,
         public int $displayOrder,
         public bool $isActive,
-    ) {}
+    ) {
+    }
 
     public static function fromValidated(array $validated, bool $isActive): self
     {

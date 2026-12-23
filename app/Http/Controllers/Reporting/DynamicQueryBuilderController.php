@@ -136,6 +136,7 @@ final class DynamicQueryBuilderController extends Controller
     public function history(Request $request, SavedDynamicReportService $savedReports): JsonResponse
     {
         $savedReportId = $request->integer('saved_report_id') ?: null;
+
         return response()->json(['runs' => $savedReports->recentRuns($savedReportId)]);
     }
 
@@ -219,6 +220,7 @@ final class DynamicQueryBuilderController extends Controller
     {
         $this->assertDynamicExport($exportRun);
         $exportRun->refresh();
+
         return response()->json([
             'status' => $exportRun->status,
             'phase' => $exportRun->phase,

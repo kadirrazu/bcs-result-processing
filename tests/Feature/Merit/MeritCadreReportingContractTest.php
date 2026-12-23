@@ -12,7 +12,7 @@ final class MeritCadreReportingContractTest extends TestCase
         $controller = file_get_contents(app_path('Http/Controllers/MeritController.php'));
         $view = file_get_contents(resource_path('views/merit/cadre.blade.php'));
 
-        $this->assertStringContainsString("index(['processing_run_id','cadre_code','source_merit_position']", $migration);
+        $this->assertStringContainsString("index(['processing_run_id', 'cadre_code', 'source_merit_position']", $migration);
         $this->assertStringContainsString('where(\'merit_cadre_ranks.cadre_code\', $cadreCode)', $controller);
         $this->assertStringContainsString('orderBy(\'merit_cadre_ranks.cadre_merit_position\')', $controller);
         $this->assertStringContainsString("'m.all_merit_tech'", $controller);

@@ -15,7 +15,9 @@ use ZipArchive;
 
 final class ChoiceSourceImportService
 {
-    public function __construct(private readonly ChoiceColumnResolver $columns) {}
+    public function __construct(private readonly ChoiceColumnResolver $columns)
+    {
+    }
 
     public function enqueue(UploadedFile $file, int $actorId, int $examinationId): ChoiceValidationImportBatch
     {
@@ -34,6 +36,7 @@ final class ChoiceSourceImportService
         ]);
 
         ProcessChoiceSourceImport::dispatch($examinationId, (int) $batch->id, $actorId);
+
         return $batch;
     }
 
@@ -173,7 +176,10 @@ final class ChoiceSourceImportService
             return $batch->refresh();
         } catch (Throwable $e) {
             if ($reader !== null) {
-                try { $reader->close(); } catch (Throwable) {}
+                try {
+                    $reader->close();
+                } catch (Throwable) {
+                }
             }
 
             $batch->update([
@@ -213,6 +219,7 @@ final class ChoiceSourceImportService
         $stream = $zip->getStream('xl/worksheets/sheet1.xml');
         if ($stream === false) {
             $zip->close();
+
             return 0;
         }
 
@@ -234,12 +241,14 @@ final class ChoiceSourceImportService
                 return false;
             }
         }
+
         return true;
     }
 
     private function rawText(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 
@@ -249,6 +258,7 @@ final class ChoiceSourceImportService
         if ($value !== null && preg_match('/^\d+\.0$/', $value) === 1) {
             $value = substr($value, 0, -2);
         }
+
         return $value;
     }
 }

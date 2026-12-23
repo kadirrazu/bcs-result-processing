@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('title','Non-Cadre Common Merit Report')
+@section('title','Non-Cadre Merit Report')
 @section('page-header')
 <div class="row g-2 align-items-center">
-    <div class="col"><div class="page-pretitle">NC5 · {{ ucfirst($mode) }}</div><h2 class="page-title">Common Merit Position Allocation {{ $mode==='booklet'?'Booklet Publishing':'Verification' }} Report</h2></div>
+    <div class="col"><div class="page-pretitle">NC5 · {{ ucfirst($mode) }}</div><h2 class="page-title"> {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }} Position Allocation {{ $mode==='booklet'?'Booklet Publishing':'Verification' }} Report</h2></div>
     <div class="col-auto d-flex gap-2 no-print"><form method="POST" action="{{ route('non-cadre.reporting.common.pdf',$mode) }}">@csrf<button class="btn btn-primary">Export PDF</button></form><button class="btn btn-outline-primary" type="button" onclick="window.print()">Print</button><a class="btn btn-outline-secondary" href="{{ route('non-cadre.reporting.index') }}">Back</a></div>
 </div>
 @endsection
@@ -10,7 +10,7 @@
 <style>.table th,.table td{border:1px solid var(--tblr-border-color)!important}@media print{.navbar,.page-header .btn,.footer,.no-print,.card-footer{display:none!important}.container-xl{max-width:none!important;padding:0!important}.card{box-shadow:none!important}}</style>
 @php($serial = ($rows->currentPage()-1)*$rows->perPage())
 <div class="card"><div class="table-responsive"><table class="table table-bordered table-vcenter table-sm">
-<thead><tr class="text-center align-middle"><th>SL</th><th>Common Merit</th>@if($mode==='booklet')<th>Candidate Information</th>@endif<th>Candidate Quota</th><th>Allocation Ready Choice</th><th>Allocated Post</th><th>Choice</th><th>Basis</th><th>Remarks</th></tr></thead>
+<thead><tr class="text-center align-middle"><th>SL</th><th> {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }}</th>@if($mode==='booklet')<th>Candidate Information</th>@endif<th>Candidate Quota</th><th>Allocation Ready Choice</th><th>Allocated Post</th><th>Choice</th><th>Basis</th><th>Remarks</th></tr></thead>
 <tbody>@foreach($rows as $r)
 @php($choices = json_decode((string)$r->allocation_ready_choices,true) ?: [])
 <tr>

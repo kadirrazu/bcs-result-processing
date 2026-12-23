@@ -11,7 +11,9 @@ final readonly class PaginationSettings
 
     public const ALLOWED_PER_PAGE = [25, 50, 100];
 
-    public function __construct(public int $perPage) {}
+    public function __construct(public int $perPage)
+    {
+    }
 
     public static function fromRequest(Request $request): self
     {

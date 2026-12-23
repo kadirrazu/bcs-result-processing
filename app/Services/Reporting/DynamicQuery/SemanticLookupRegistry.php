@@ -34,6 +34,7 @@ final class SemanticLookupRegistry
     public function label(string $lookup, mixed $value): mixed
     {
         if ($value === null || $value === '') return $value;
+
         return $this->options($lookup)[(string) $value] ?? $value;
     }
 

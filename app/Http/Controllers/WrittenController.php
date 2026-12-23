@@ -65,9 +65,9 @@ final class WrittenController extends Controller
                 : ($state->is_stale ? null : WrittenProcessingRun::query()->latest('id')->first()),
             'counts' => [
                 'results' => WrittenResult::query()->count(),
-                'passed' => DB::connection('exam')->table('written_results as w')->join('registrations as r','r.id','=','w.registration_id')->where('w.status','active')->where('r.status','active')->whereNotNull('w.written_qualified_track')->count(),
+                'passed' => DB::connection('exam')->table('written_results as w')->join('registrations as r', 'r.id', '=', 'w.registration_id')->where('w.status', 'active')->where('r.status', 'active')->whereNotNull('w.written_qualified_track')->count(),
                 'warnings' => WrittenResult::query()->where('validation_status', 'warning')->count(),
-                'active' => DB::connection('exam')->table('written_results as w')->join('registrations as r','r.id','=','w.registration_id')->where('w.status','active')->where('r.status','active')->count(),
+                'active' => DB::connection('exam')->table('written_results as w')->join('registrations as r', 'r.id', '=', 'w.registration_id')->where('w.status', 'active')->where('r.status', 'active')->count(),
                 'cancelled' => $this->dispositionQuery('cancelled', '')->count(),
                 'withheld' => $this->dispositionQuery('withheld', '')->count(),
                 'expelled' => WrittenResult::query()->where('status', 'expelled')->count(),
@@ -105,6 +105,7 @@ final class WrittenController extends Controller
         File::ensureDirectoryExists($directory);
         $path = $directory.'/written-import-template.xlsx';
         $service->create($path);
+
         return response()->download($path, 'written-import-template.xlsx')->deleteFileAfterSend();
     }
 
@@ -168,7 +169,11 @@ final class WrittenController extends Controller
         ]);
         if ($wasApproved) {
             RevalidateAndMergeCorrectedImportRows::dispatch(
-                $examinationId, 'written', (int) $batch->id, $summary['source_rows'], (int) $request->user()->id
+                $examinationId,
+                'written',
+                (int) $batch->id,
+                $summary['source_rows'],
+                (int) $request->user()->id
             );
         } else {
             ValidateWrittenImport::dispatch($examinationId, $batch->id, (int) $request->user()->id);
@@ -193,9 +198,10 @@ final class WrittenController extends Controller
         $examinationId = $context->currentId();
         abort_if($examinationId === null, 409, 'No examination is selected.');
         $before = $batch->status;
-        $batch->update(['status'=>'queued','failure_message'=>null,'processed_rows'=>0,'staged_rows'=>0,'valid_rows'=>0,'warning_rows'=>0,'invalid_rows'=>0,'identity_conflict_rows'=>0,'progress_percent'=>0,'finished_at'=>null]);
+        $batch->update(['status'=>'queued', 'failure_message'=>null, 'processed_rows'=>0, 'staged_rows'=>0, 'valid_rows'=>0, 'warning_rows'=>0, 'invalid_rows'=>0, 'identity_conflict_rows'=>0, 'progress_percent'=>0, 'finished_at'=>null]);
         ProcessWrittenImport::dispatch($examinationId, $batch->id, $request->user()->id);
         $audit->record('WRITTEN_IMPORT_RETRY_QUEUED', $request->user(), $before, 'queued', 'Retry staging after a failed import.', batchId: $batch->id);
+
         return back()->with('success', 'Written staging retry queued.');
     }
 
@@ -210,6 +216,7 @@ final class WrittenController extends Controller
         $batch->update(['status' => 'validation_queued', 'progress_percent' => 0, 'failure_message' => null]);
         ValidateWrittenImport::dispatch($examinationId, $batch->id, $request->user()->id);
         $audit->record('WRITTEN_VALIDATION_QUEUED', $request->user(), $before, 'validation_queued', null, batchId: $batch->id);
+
         return back()->with('success', 'Written validation queued.');
     }
 
@@ -228,6 +235,7 @@ final class WrittenController extends Controller
         $batch->update(['status' => 'approval_queued', 'progress_percent' => 0, 'failure_message' => null]);
         ApproveWrittenImport::dispatch($examinationId, $batch->id, $request->user()->id);
         $audit->record('WRITTEN_APPROVAL_QUEUED', $request->user(), $before, 'approval_queued', null, batchId: $batch->id);
+
         return back()->with('success', 'Valid and warning Written rows queued for approval/merge.');
     }
 
@@ -235,6 +243,7 @@ final class WrittenController extends Controller
     {
         $this->authorize('viewAny', WrittenResult::class);
         $batch->refresh();
+
         return response()->json([
             'id' => $batch->id, 'status' => $batch->status,
             'total_rows' => (int) $batch->total_rows, 'processed_rows' => (int) $batch->processed_rows,
@@ -324,6 +333,7 @@ final class WrittenController extends Controller
     {
         $this->authorize('viewAny', WrittenResult::class);
         $run->refresh();
+
         return response()->json([
             'id' => $run->id,
             'status' => $run->status,
@@ -536,6 +546,7 @@ final class WrittenController extends Controller
             $summary = $documents->fill($validated['template_file']->getRealPath(), $outputPath, $replacements);
         } catch (\Throwable $exception) {
             report($exception);
+
             return back()->with('error', 'The Word template could not be filled. Please check that it is a valid .docx file and try again.');
         }
 
@@ -663,6 +674,7 @@ final class WrittenController extends Controller
         } catch (\RuntimeException $e) {
             return back()->withErrors(['status' => $e->getMessage()]);
         }
+
         return back()->with('success', 'Written candidate disposition updated with audit trail. Reconciliation and Written rules must be regenerated before finalization.');
     }
 
@@ -673,30 +685,43 @@ final class WrittenController extends Controller
         $book = new Spreadsheet();
         $sheet = $book->getActiveSheet();
         $sheet->setTitle('Written Dispositions');
-        $headers = ['User ID','Registration','Name','Registration Status','Written Status','Effective Disposition','Source','Reason / Comment'];
-        foreach ($headers as $i => $header) { $sheet->setCellValue([$i + 1, 1], $header); }
+        $headers = ['User ID', 'Registration', 'Name', 'Registration Status', 'Written Status', 'Effective Disposition', 'Source', 'Reason / Comment'];
+        foreach ($headers as $i => $header) {
+            $sheet->setCellValue([$i + 1, 1], $header);
+        }
         $r = 2;
         foreach ($rows as $row) {
-            $values = [$row->user_id,$row->reg,$row->name,$row->registration_status,$row->written_status,$row->effective_disposition,$row->disposition_source,$row->last_edit_reason ?: $row->comment];
-            foreach ($values as $i => $value) { $sheet->setCellValueExplicit([$i + 1, $r], (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING); }
+            $values = [$row->user_id, $row->reg, $row->name, $row->registration_status, $row->written_status, $row->effective_disposition, $row->disposition_source, $row->last_edit_reason ?: $row->comment];
+            foreach ($values as $i => $value) {
+                $sheet->setCellValueExplicit([$i + 1, $r], (string) ($value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            }
             $r++;
         }
-        foreach (range('A','H') as $column) { $sheet->getColumnDimension($column)->setAutoSize(true); }
-        $dir = storage_path('app/private/written'); File::ensureDirectoryExists($dir);
+        foreach (range('A', 'H') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+        $dir = storage_path('app/private/written');
+        File::ensureDirectoryExists($dir);
         $path = $dir.'/written-cancelled-withheld-'.now()->format('Ymd-His').'.xlsx';
-        (new Xlsx($book))->save($path); $book->disconnectWorksheets();
+        (new Xlsx($book))->save($path);
+        $book->disconnectWorksheets();
+
         return response()->download($path, basename($path))->deleteFileAfterSend(true);
     }
 
     public function dispositionsCsv(Request $request): StreamedResponse
     {
         $this->authorize('viewAny', WrittenResult::class);
-        $status = (string) $request->query('status', 'all'); $search = (string) $request->query('search', '');
+        $status = (string) $request->query('status', 'all');
+        $search = (string) $request->query('search', '');
+
         return response()->streamDownload(function () use ($status, $search): void {
             $out = fopen('php://output', 'wb');
-            fputcsv($out, ['User ID','Registration','Name','Registration Status','Written Status','Effective Disposition','Source','Reason / Comment']);
+            fputcsv($out, ['User ID', 'Registration', 'Name', 'Registration Status', 'Written Status', 'Effective Disposition', 'Source', 'Reason / Comment']);
             $this->dispositionQuery($status, $search)->orderBy('w.id')->chunk(1000, function ($rows) use ($out): void {
-                foreach ($rows as $row) { fputcsv($out, [$row->user_id,$row->reg,$row->name,$row->registration_status,$row->written_status,$row->effective_disposition,$row->disposition_source,$row->last_edit_reason ?: $row->comment]); }
+                foreach ($rows as $row) {
+                    fputcsv($out, [$row->user_id, $row->reg, $row->name, $row->registration_status, $row->written_status, $row->effective_disposition, $row->disposition_source, $row->last_edit_reason ?: $row->comment]);
+                }
             });
             fclose($out);
         }, 'written-cancelled-withheld-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -792,9 +817,19 @@ final class WrittenController extends Controller
         }
         array_push(
             $headers,
-            'PRS Code', 'Processing Status', 'Validation Status', 'Qualified Track', 'Effective Category',
-            'General Actual Total', 'General Counted Total', 'Technical Actual Total', 'Technical Counted Total',
-            'General Result', 'Technical Result', 'Fail Reasons', 'Source Note'
+            'PRS Code',
+            'Processing Status',
+            'Validation Status',
+            'Qualified Track',
+            'Effective Category',
+            'General Actual Total',
+            'General Counted Total',
+            'Technical Actual Total',
+            'Technical Counted Total',
+            'General Result',
+            'Technical Result',
+            'Fail Reasons',
+            'Source Note'
         );
 
         $rows = (function () use ($query, $subjectCodes, $category, $enum, $coded): \Generator {
@@ -893,24 +928,28 @@ final class WrittenController extends Controller
     public function paperCrashesXlsx(Request $request, AdministrativeXlsxExportService $exports, WrittenAuditService $audit): BinaryFileResponse
     {
         $this->authorize('viewAny', WrittenResult::class);
+
         return $this->reviewXlsx($request, $exports, $audit, 'paper_crash');
     }
 
     public function highMarksXlsx(Request $request, AdministrativeXlsxExportService $exports, WrittenAuditService $audit): BinaryFileResponse
     {
         $this->authorize('viewAny', WrittenResult::class);
+
         return $this->reviewXlsx($request, $exports, $audit, 'high_mark');
     }
 
     public function paperCrashesCsv(Request $request, WrittenAuditService $audit): StreamedResponse
     {
         $this->authorize('viewAny', WrittenResult::class);
+
         return $this->reviewCsv($request, $audit, 'paper_crash');
     }
 
     public function highMarksCsv(Request $request, WrittenAuditService $audit): StreamedResponse
     {
         $this->authorize('viewAny', WrittenResult::class);
+
         return $this->reviewCsv($request, $audit, 'high_mark');
     }
 
@@ -1008,6 +1047,7 @@ final class WrittenController extends Controller
         $codes = array_values(array_filter($codes, static fn (string $code): bool => ! in_array($code, ['008', '009'], true)));
         $codes[] = '008_009';
         sort($codes, SORT_NATURAL);
+
         return $codes;
     }
 
@@ -1079,6 +1119,7 @@ final class WrittenController extends Controller
                 ->where('w.status', 'active')->where('m.paper_crashed', 1)->where('m.subject_code', $subject)
                 ->distinct()->count('m.written_result_id');
         }
+
         return $stats;
     }
 
@@ -1093,6 +1134,7 @@ final class WrittenController extends Controller
                 ->where('w.status', 'active')->where('m.subject_code', $subject)->where('m.warning_codes', 'like', $needle)
                 ->distinct()->count('m.written_result_id');
         }
+
         return $stats;
     }
 
@@ -1134,6 +1176,7 @@ final class WrittenController extends Controller
             reason: 'Created a Written review export.',
             summary: ['subject' => $subject, 'search' => $search, 'records' => $count, 'filename' => $filename],
         );
+
         return response()->download($path, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend(true);
     }
 
@@ -1150,6 +1193,7 @@ final class WrittenController extends Controller
             summary: ['subject' => $subject, 'search' => $search, 'filename' => $filename],
         );
         $coded = app(ResultMask::class)->coded(ResultVisibilityModule::WrittenFinal);
+
         return response()->streamDownload(function () use ($query, $type, $coded): void {
             $out = fopen('php://output', 'wb');
             fwrite($out, "\xEF\xBB\xBF");
@@ -1173,7 +1217,9 @@ final class WrittenController extends Controller
         $threshold = $type === 'paper_crash'
             ? ($combined ? (float) $row->crash_threshold : (float) $row->crash_threshold)
             : $full * ((float) config('written.high_mark_review_percent', 75) / 100);
-        $category = match ((int) $row->cadre_category) { 1 => 'GG', 2 => 'TT', 3 => 'GT', default => (string) $row->cadre_category };
+        $category = match ((int) $row->cadre_category) {
+            1 => 'GG', 2 => 'TT', 3 => 'GT', default => (string) $row->cadre_category
+        };
         $track = $row->written_qualified_track instanceof \BackedEnum ? $row->written_qualified_track->value : (string) ($row->written_qualified_track ?? '');
 
         return [
@@ -1203,6 +1249,7 @@ final class WrittenController extends Controller
             return [];
         }
         $decoded = json_decode((string) $value, true);
+
         return is_array($decoded) ? $decoded : [];
     }
 
@@ -1281,7 +1328,7 @@ final class WrittenController extends Controller
 
     private function dispositionQuery(string $status = 'all', string $search = '', bool $includeActiveSearch = false)
     {
-        $status = in_array($status, ['cancelled','withheld'], true) ? $status : 'all';
+        $status = in_array($status, ['cancelled', 'withheld'], true) ? $status : 'all';
         $search = trim($search);
         $allowActiveSearch = $includeActiveSearch && $status === 'all' && $search !== '';
 
@@ -1289,8 +1336,8 @@ final class WrittenController extends Controller
             ->join('registrations as r', 'r.id', '=', 'w.registration_id')
             ->when(! $allowActiveSearch, function ($q): void {
                 $q->where(function ($x): void {
-                    $x->whereIn('w.status', ['cancelled','withheld'])
-                        ->orWhereIn('r.status', ['cancelled','withheld']);
+                    $x->whereIn('w.status', ['cancelled', 'withheld'])
+                        ->orWhereIn('r.status', ['cancelled', 'withheld']);
                 });
             })
             ->when($status !== 'all', function ($q) use ($status): void {
@@ -1300,18 +1347,24 @@ final class WrittenController extends Controller
                 $needle = '%'.$search.'%';
                 $q->where(function ($x) use ($needle): void { $x->where('w.reg', 'like', $needle)->orWhere('w.user_id', 'like', $needle)->orWhere('r.name', 'like', $needle); });
             })
-            ->select(['w.id','w.user_id','w.reg','r.name','r.status as registration_status','w.status as written_status','w.comment','w.last_edit_reason'])
+            ->select(['w.id', 'w.user_id', 'w.reg', 'r.name', 'r.status as registration_status', 'w.status as written_status', 'w.comment', 'w.last_edit_reason'])
             ->selectRaw("CASE WHEN w.status IN ('cancelled','withheld') THEN w.status WHEN r.status IN ('cancelled','withheld') THEN r.status ELSE 'active' END as effective_disposition")
             ->selectRaw("CASE WHEN w.status IN ('cancelled','withheld') AND r.status IN ('cancelled','withheld') THEN 'Written + Registration' WHEN w.status IN ('cancelled','withheld') THEN 'Written' WHEN r.status IN ('cancelled','withheld') THEN 'Registration' ELSE '—' END as disposition_source")
             ->orderByRaw('CAST(w.reg AS UNSIGNED) ASC');
+
         return $query;
     }
 
     private function csvMessages(mixed $value): string
     {
-        if ($value === null || $value === '') { return ''; }
-        if (is_array($value)) { return implode(' | ', array_map('strval', $value)); }
+        if ($value === null || $value === '') {
+            return '';
+        }
+        if (is_array($value)) {
+            return implode(' | ', array_map('strval', $value));
+        }
         $decoded = json_decode((string) $value, true);
+
         return is_array($decoded) ? implode(' | ', array_map('strval', $decoded)) : (string) $value;
     }
 }

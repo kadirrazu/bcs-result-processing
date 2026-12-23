@@ -9,7 +9,9 @@ use Throwable;
 
 final class ChoiceSourceValidationService
 {
-    public function __construct(private readonly ChoiceRowRuleValidator $rowRules) {}
+    public function __construct(private readonly ChoiceRowRuleValidator $rowRules)
+    {
+    }
 
     public function validate(int $batchId): ChoiceValidationImportBatch
     {
@@ -139,6 +141,7 @@ final class ChoiceSourceValidationService
     private function rawText(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 
@@ -148,6 +151,7 @@ final class ChoiceSourceValidationService
         if ($value !== null && preg_match('/^\d+\.0$/', $value) === 1) {
             $value = substr($value, 0, -2);
         }
+
         return $value;
     }
 }

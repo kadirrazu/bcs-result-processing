@@ -14,7 +14,9 @@ final class ExaminationContext
 
     private ?Examination $resolved = null;
 
-    public function __construct(private readonly Session $session) {}
+    public function __construct(private readonly Session $session)
+    {
+    }
 
     /**
      * Return the selected examination, or null when no valid context exists.

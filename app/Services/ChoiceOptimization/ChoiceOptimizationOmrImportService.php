@@ -132,7 +132,10 @@ final class ChoiceOptimizationOmrImportService
                 'progress_percent' => 100, 'finished_at' => now(),
             ])->refresh();
         } catch (Throwable $e) {
-            try { $reader->close(); } catch (Throwable) {}
+            try {
+                $reader->close();
+            } catch (Throwable) {
+            }
             $batch->update(['status' => 'failed', 'failure_message' => mb_substr($e->getMessage(), 0, 65000), 'finished_at' => now()]);
             throw $e;
         }
@@ -143,12 +146,14 @@ final class ChoiceOptimizationOmrImportService
         foreach ($values as $value) {
             if (trim((string) ($value ?? '')) !== '') return false;
         }
+
         return true;
     }
 
     private function rawText(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 
@@ -158,6 +163,7 @@ final class ChoiceOptimizationOmrImportService
         if ($value !== null && preg_match('/^\d+\.0$/', $value) === 1) {
             $value = substr($value, 0, -2);
         }
+
         return $value;
     }
 }

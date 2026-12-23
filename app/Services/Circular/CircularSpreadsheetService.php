@@ -15,7 +15,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class CircularSpreadsheetService
 {
-    public function __construct(private readonly CircularEntryValidator $validator) {}
+    public function __construct(private readonly CircularEntryValidator $validator)
+    {
+    }
 
     public function template(): BinaryFileResponse
     {
@@ -112,6 +114,7 @@ final class CircularSpreadsheetService
         while ($headers !== [] && end($headers) === '') {
             array_pop($headers);
         }
+
         return $headers;
     }
 }

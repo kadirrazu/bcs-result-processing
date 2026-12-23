@@ -43,9 +43,9 @@ Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnect
             ->whereNumber('cadreCode')->name('cadre.booklet.technical.pdf');
 
         Route::get('/cadre-section/booklet/{type}', [CadreSectionReportingController::class, 'booklet'])
-            ->whereIn('type', ['common','general','technical','technical-only','quota'])->name('cadre.booklet');
+            ->whereIn('type', ['common', 'general', 'technical', 'technical-only', 'quota'])->name('cadre.booklet');
         Route::post('/cadre-section/booklet/{type}/pdf', [CadreSectionReportingController::class, 'queueBookletPdf'])
-            ->whereIn('type', ['common','general','technical','technical-only','quota'])->name('cadre.booklet.pdf');
+            ->whereIn('type', ['common', 'general', 'technical', 'technical-only', 'quota'])->name('cadre.booklet.pdf');
 
         Route::get('/cadre-section/booklet/exports/{exportRun}', [CadreSectionReportingController::class, 'exportRun'])
             ->name('cadre.booklet.exports.show');
@@ -70,9 +70,9 @@ Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnect
             ->whereNumber('cadreCode')->name('cadre.verification.general-cadre.pdf');
 
         Route::get('/cadre-section/verification/{type}', [CadreSectionReportingController::class, 'verification'])
-            ->whereIn('type', ['common','general','technical','technical-only','quota'])->name('cadre.verification');
+            ->whereIn('type', ['common', 'general', 'technical', 'technical-only', 'quota'])->name('cadre.verification');
         Route::post('/cadre-section/verification/{type}/pdf', [CadreSectionReportingController::class, 'queueVerificationPdf'])
-            ->whereIn('type', ['common','general','technical','technical-only','quota'])->name('cadre.verification.pdf');
+            ->whereIn('type', ['common', 'general', 'technical', 'technical-only', 'quota'])->name('cadre.verification.pdf');
 
         Route::get('/cadre-section/verification/technical-cadre/{cadreCode}', [CadreSectionReportingController::class, 'technicalCadre'])
             ->whereNumber('cadreCode')->name('cadre.verification.technical');

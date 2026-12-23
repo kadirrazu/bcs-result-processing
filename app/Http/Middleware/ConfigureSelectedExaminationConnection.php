@@ -17,7 +17,8 @@ final class ConfigureSelectedExaminationConnection
     public function __construct(
         private readonly ExaminationContext $context,
         private readonly ExaminationConnectionManager $connections,
-    ) {}
+    ) {
+    }
 
     public function handle(Request $request, Closure $next): Response
     {

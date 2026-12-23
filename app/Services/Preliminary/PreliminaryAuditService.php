@@ -24,9 +24,19 @@ final class PreliminaryAuditService
         ?int $preliminaryResultId = null,
     ): PreliminaryProcessingAudit {
         return $this->write(
-            $action, (int) $actor->id, (string) $actor->name, $statusBefore, $statusAfter,
-            $reason, $summary, $before, $after, $batchId, $processingRunId,
-            $registrationId, $preliminaryResultId,
+            $action,
+            (int) $actor->id,
+            (string) $actor->name,
+            $statusBefore,
+            $statusAfter,
+            $reason,
+            $summary,
+            $before,
+            $after,
+            $batchId,
+            $processingRunId,
+            $registrationId,
+            $preliminaryResultId,
         );
     }
 
@@ -47,9 +57,19 @@ final class PreliminaryAuditService
         $actor = User::query()->find($actorId);
 
         return $this->write(
-            $action, $actorId, $actor?->name, $statusBefore, $statusAfter,
-            $reason, $summary, $before, $after, $batchId, $processingRunId,
-            $registrationId, $preliminaryResultId,
+            $action,
+            $actorId,
+            $actor?->name,
+            $statusBefore,
+            $statusAfter,
+            $reason,
+            $summary,
+            $before,
+            $after,
+            $batchId,
+            $processingRunId,
+            $registrationId,
+            $preliminaryResultId,
         );
     }
 

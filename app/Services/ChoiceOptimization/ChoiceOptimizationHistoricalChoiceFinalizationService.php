@@ -18,7 +18,8 @@ final class ChoiceOptimizationHistoricalChoiceFinalizationService
         private readonly CircularFinalizedDatasetService $circular,
         private readonly ChoiceOptimizationConsolidatedHistoricalRecommendationService $consolidated,
         private readonly DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     public function finalize(int $actorId): ChoiceOptimizationProcessingState
     {

@@ -30,7 +30,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class AllocationA6Controller extends Controller
 {
-    public function __construct(private readonly AllocationResultDispositionService $dispositions) {}
+    public function __construct(private readonly AllocationResultDispositionService $dispositions)
+    {
+    }
     public function index(AllocationA6ReadinessService $readiness, AllocationA6ReportService $reports): View
     {
         $gate = $readiness->inspect();
@@ -52,7 +54,7 @@ final class AllocationA6Controller extends Controller
     {
         $a5 = $readiness->requireReady();
         $status = strtoupper(trim((string) $request->query('status', 'ALL')));
-        if (! in_array($status, ['ALL','PENDING','VERIFIED','FAILED'], true)) $status = 'ALL';
+        if (! in_array($status, ['ALL', 'PENDING', 'VERIFIED', 'FAILED'], true)) $status = 'ALL';
         $search = trim((string) $request->query('search', ''));
 
         $rows = AllocationA4Result::query()
@@ -61,36 +63,38 @@ final class AllocationA6Controller extends Controller
             ->join('registrations as r', 'r.id', '=', 'allocation_a4_results.registration_id')
             ->where('ce.special_requirement', true)
             ->select([
-                'allocation_a4_results.registration_id','allocation_a4_results.reg','allocation_a4_results.cadre_code',
-                'allocation_a4_results.merit_position','allocation_a4_results.allocation_basis','allocation_a4_results.circular_entry_id',
-                'r.name as candidate_name','ce.cadre_name_snapshot','ce.post_name_snapshot','ce.special_requirement_comment',
+                'allocation_a4_results.registration_id', 'allocation_a4_results.reg', 'allocation_a4_results.cadre_code',
+                'allocation_a4_results.merit_position', 'allocation_a4_results.allocation_basis', 'allocation_a4_results.circular_entry_id',
+                'r.name as candidate_name', 'ce.cadre_name_snapshot', 'ce.post_name_snapshot', 'ce.special_requirement_comment',
             ])
-            ->when($search !== '', fn ($q) => $q->where(fn ($n) => $n->where('r.reg','like','%'.$search.'%')->orWhere('r.name','like','%'.$search.'%')))
+            ->when($search !== '', fn ($q) => $q->where(fn ($n) => $n->where('r.reg', 'like', '%'.$search.'%')->orWhere('r.name', 'like', '%'.$search.'%')))
             ->orderBy('allocation_a4_results.cadre_code')->orderBy('allocation_a4_results.merit_position')->get();
 
         $latestReviews = AllocationSpecialRequirementReviewEvent::query()
             ->where('allocation_a5_run_id', (int) $a5->id)
             ->orderBy('id')->get()
-            ->keyBy(fn ($event) => (int)$event->registration_id.':'.(int)$event->circular_entry_id);
+            ->keyBy(fn ($event) => (int) $event->registration_id.':'.(int) $event->circular_entry_id);
 
         $rows = $rows->map(function ($row) use ($latestReviews) {
-            $review = $latestReviews->get((int)$row->registration_id.':'.(int)$row->circular_entry_id);
+            $review = $latestReviews->get((int) $row->registration_id.':'.(int) $row->circular_entry_id);
             $row->review_status = $review?->status ?? 'PENDING';
             $row->review_note = $review?->note;
             $row->reviewed_at = $review?->created_at;
+
             return $row;
         })->when($status !== 'ALL', fn ($items) => $items->filter(fn ($row) => $row->review_status === $status)->values());
 
         $abbr = $reports->abbreviations($rows->pluck('cadre_code'));
-        return view('allocation.a6.special-requirements', compact('a5','rows','status','search','abbr'));
+
+        return view('allocation.a6.special-requirements', compact('a5', 'rows', 'status', 'search', 'abbr'));
     }
 
     public function reviewSpecialRequirement(Request $request, int $registrationId, AllocationA6ReadinessService $readiness): RedirectResponse
     {
         $a5 = $readiness->requireReady();
         $validated = $request->validate([
-            'status'=>['required','in:VERIFIED,FAILED'],
-            'note'=>['nullable','string','max:5000'],
+            'status'=>['required', 'in:VERIFIED,FAILED'],
+            'note'=>['nullable', 'string', 'max:5000'],
         ]);
         $allocation = AllocationA4Result::query()
             ->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id)
@@ -99,12 +103,12 @@ final class AllocationA6Controller extends Controller
         $entry = CircularEntry::query()->whereKey($allocation->circular_entry_id)->where('special_requirement', true)->firstOrFail();
 
         AllocationSpecialRequirementReviewEvent::query()->create([
-            'allocation_a5_run_id'=>(int)$a5->id,
-            'allocation_a4_run_id'=>(int)$a5->allocation_a4_run_id,
+            'allocation_a5_run_id'=>(int) $a5->id,
+            'allocation_a4_run_id'=>(int) $a5->allocation_a4_run_id,
             'registration_id'=>$registrationId,
-            'circular_entry_id'=>(int)$entry->id,
+            'circular_entry_id'=>(int) $entry->id,
             'status'=>$validated['status'],
-            'note'=>filled($validated['note'] ?? null) ? trim((string)$validated['note']) : null,
+            'note'=>filled($validated['note'] ?? null) ? trim((string) $validated['note']) : null,
             'actor_id'=>$request->user()?->id,
             'created_at'=>now(),
         ]);
@@ -113,7 +117,8 @@ final class AllocationA6Controller extends Controller
             return redirect()->route('choice-optimization.manual-adjustment.show', $registrationId)
                 ->with('warning', 'Special requirement marked FAILED. If the allocated choice must be removed, exclude that existing choice below with a mandatory reason; this will make Allocation stale for re-run.');
         }
-        return redirect()->route('allocation.a6.special-requirements')->with('success','Special requirement review marked VERIFIED.');
+
+        return redirect()->route('allocation.a6.special-requirements')->with('success', 'Special requirement review marked VERIFIED.');
     }
 
     public function candidates(Request $request, AllocationA6ReadinessService $readiness, AllocationA6ReportService $reports): View
@@ -171,14 +176,14 @@ final class AllocationA6Controller extends Controller
         $cadre = $reports->cadres($a5)->firstWhere('code', $cadreCode);
         abort_if($cadre === null, 404);
         $status = strtoupper(trim((string) $request->query('status', 'ACTIVE')));
-        if (! in_array($status, ['ACTIVE','WITHHELD','CANCELLED','ALL_INTERNAL'], true)) $status = 'ACTIVE';
+        if (! in_array($status, ['ACTIVE', 'WITHHELD', 'CANCELLED', 'ALL_INTERNAL'], true)) $status = 'ACTIVE';
 
         $query = AllocationA4Result::query()
             ->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id)
             ->where('cadre_code', $cadreCode);
         if ($status === 'ACTIVE') {
             $this->dispositions->applyPublishedOnly($query, $a5, 'allocation_a4_results.registration_id');
-        } elseif (in_array($status, ['WITHHELD','CANCELLED'], true)) {
+        } elseif (in_array($status, ['WITHHELD', 'CANCELLED'], true)) {
             $query->whereExists(function ($sub) use ($a5, $status): void {
                 $sub->selectRaw('1')->from('allocation_result_dispositions as ard')
                     ->whereColumn('ard.registration_id', 'allocation_a4_results.registration_id')
@@ -317,6 +322,7 @@ final class AllocationA6Controller extends Controller
         );
 
         $label = $scope === 'tabulated' ? 'Tabulated' : 'Allocated';
+
         return redirect()->route('allocation.a6.exports.show', $run)
             ->with('success', $label.' DBF export queued. Progress will update automatically.');
     }
@@ -471,6 +477,7 @@ final class AllocationA6Controller extends Controller
         $exportRun->refresh();
 
         $outdated = $exportRun->status === 'completed' && ! $this->isDispositionSnapshotCurrent($exportRun);
+
         return response()->json([
             'status' => $outdated ? 'outdated' : $exportRun->status,
             'phase' => $exportRun->phase,
@@ -529,6 +536,7 @@ final class AllocationA6Controller extends Controller
         ?int $actorId,
     ): ReportingExportRun {
         $disposition = $this->dispositions->snapshot($a5);
+
         return ReportingExportRun::query()->create([
             'module' => 'allocation_a6',
             'export_type' => $type,
@@ -575,6 +583,7 @@ final class AllocationA6Controller extends Controller
         $a5 = AllocationA5Run::query()->find($a5Id);
         if (! $a5) return false;
         $current = $this->dispositions->snapshot($a5);
+
         return hash_equals($hash, (string) $current['hash']);
     }
 

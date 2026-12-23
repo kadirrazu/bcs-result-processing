@@ -13,7 +13,9 @@ use RuntimeException;
 /** Generate the internal Preliminary mark-distribution PDF from an immutable report snapshot. */
 final class PreliminaryDistributionPdfReport
 {
-    public function __construct(private readonly ReportThemeManager $themeManager) {}
+    public function __construct(private readonly ReportThemeManager $themeManager)
+    {
+    }
 
     /** @return array{content:string, filename:string} */
     public function generate(PreliminaryDistributionReport $report, string $examinationName): array

@@ -132,7 +132,10 @@ final class ChoiceOptimizationGoogleFormImportService
             ])->refresh();
         } catch (Throwable $e) {
             if (isset($reader)) {
-                try { $reader->close(); } catch (Throwable) {}
+                try {
+                    $reader->close();
+                } catch (Throwable) {
+                }
             }
             $batch->update([
                 'status' => 'failed',
@@ -211,12 +214,14 @@ final class ChoiceOptimizationGoogleFormImportService
                 return false;
             }
         }
+
         return true;
     }
 
     private function rawText(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 
@@ -226,12 +231,14 @@ final class ChoiceOptimizationGoogleFormImportService
         if ($value !== null && preg_match('/^\d+\.0$/', $value) === 1) {
             return substr($value, 0, -2);
         }
+
         return $value;
     }
 
     private function normalizeCadre(mixed $value): ?string
     {
         $value = $this->rawText($value);
+
         return $value === null ? null : strtoupper($value);
     }
 }

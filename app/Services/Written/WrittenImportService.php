@@ -141,7 +141,10 @@ final class WrittenImportService
             return $batch->refresh();
         } catch (Throwable $exception) {
             if ($reader !== null) {
-                try { $reader->close(); } catch (Throwable) {}
+                try {
+                    $reader->close();
+                } catch (Throwable) {
+                }
             }
             $batch->update(['status' => 'failed', 'failure_message' => mb_substr($exception->getMessage(), 0, 65000), 'finished_at' => now()]);
             throw $exception;
@@ -158,6 +161,7 @@ final class WrittenImportService
         if ($actual !== $expected) {
             throw new RuntimeException('Headers do not match the Written template. Expected: '.implode(', ', $expected).' | Received: '.implode(', ', $received));
         }
+
         return $expected;
     }
 
@@ -169,6 +173,7 @@ final class WrittenImportService
                 return false;
             }
         }
+
         return true;
     }
 
@@ -183,41 +188,63 @@ final class WrittenImportService
 
     private function quickTotalRows(string $path, string $extension): int
     {
-        if ($extension !== 'xlsx') { return 0; }
+        if ($extension !== 'xlsx') {
+            return 0;
+        }
         $zip = new ZipArchive();
-        if ($zip->open($path) !== true) { return 0; }
+        if ($zip->open($path) !== true) {
+            return 0;
+        }
         $stream = $zip->getStream('xl/worksheets/sheet1.xml');
-        if ($stream === false) { $zip->close(); return 0; }
+        if ($stream === false) {
+            $zip->close();
+
+            return 0;
+        }
         $prefix = fread($stream, 131072) ?: '';
-        fclose($stream); $zip->close();
-        if (preg_match('/<dimension[^>]+ref="(?:[A-Z]+\d+:)?[A-Z]+(\d+)"/i', $prefix, $match) !== 1) { return 0; }
+        fclose($stream);
+        $zip->close();
+        if (preg_match('/<dimension[^>]+ref="(?:[A-Z]+\d+:)?[A-Z]+(\d+)"/i', $prefix, $match) !== 1) {
+            return 0;
+        }
+
         return max(0, ((int) $match[1]) - 1);
     }
 
     private function normalizeUser(mixed $value): ?string
     {
         $value = strtoupper(trim((string) ($value ?? '')));
+
         return $value === '' ? null : $value;
     }
 
     private function normalizeReg(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
-        if (str_ends_with($value, '.0')) { $value = substr($value, 0, -2); }
+        if (str_ends_with($value, '.0')) {
+            $value = substr($value, 0, -2);
+        }
+
         return $value === '' ? null : $value;
     }
 
     private function normalizeCode(mixed $value): ?string
     {
         $value = strtoupper(trim((string) ($value ?? '')));
-        if (str_ends_with($value, '.0') && preg_match('/^\d+\.0$/', $value) === 1) { $value = substr($value, 0, -2); }
+        if (str_ends_with($value, '.0') && preg_match('/^\d+\.0$/', $value) === 1) {
+            $value = substr($value, 0, -2);
+        }
+
         return $value === '' ? null : $value;
     }
 
     private function rawText(mixed $value): ?string
     {
-        if ($value === null) { return null; }
+        if ($value === null) {
+            return null;
+        }
         $value = trim((string) $value);
+
         return $value === '' ? null : $value;
     }
 }

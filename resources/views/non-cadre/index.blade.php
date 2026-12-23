@@ -11,6 +11,14 @@
 @endsection
 
 @section('content')
+<div class="btn-list mb-3">
+    @if(auth()->user()->isAdmin())
+        <a class="btn btn-outline-primary" href="{{ route('non-cadre.merit.settings') }}">Merit & Allocation Settings</a>
+    @endif
+    @if($gate['ready'])
+        <a class="btn btn-outline-secondary" href="{{ route('non-cadre.merit.index') }}">NC Merit & Tie Review</a>
+    @endif
+</div>
 @if(!($gate['ready'] ?? false))
 <div class="alert alert-warning">
     <strong>Non Cadre Processing is currently inactive.</strong>
@@ -54,7 +62,7 @@
                         @case('circular') Import, validate, version and finalize Non-Cadre posts by post code. @break
                         @case('seat_breakup') Generate and finalize MQ/CFF/EM/PHC seat breakup from the effective circular. @break
                         @case('choice') Preserve original choices, validate post codes/subjects, review removals and manage audited adjustments. @break
-                        @case('allocation') Allocate by Common Merit Position and effective choice, including quota and special-requirement review. @break
+                        @case('allocation') Allocate by the selected merit position and effective choice, including quota and special-requirement review. @break
                         @default {{ $nc4Final ? 'NC4 allocation is finalized/current. Interactive reports and publishing exports are available.' : 'Reporting becomes available after NC4 allocation is finalized/current.' }}
                     @endswitch
                 </p>

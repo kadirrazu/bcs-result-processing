@@ -13,7 +13,9 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 /** Generate an import-compatible, editable XLSX export of a master table. */
 final class MasterDataExcelExportService
 {
-    public function __construct(private readonly MasterDataExportQuery $query) {}
+    public function __construct(private readonly MasterDataExportQuery $query)
+    {
+    }
 
     public function generate(MasterDataExportDefinition $definition): array
     {

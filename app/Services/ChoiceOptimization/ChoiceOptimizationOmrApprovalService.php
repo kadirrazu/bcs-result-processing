@@ -12,7 +12,9 @@ use RuntimeException;
 
 final class ChoiceOptimizationOmrApprovalService
 {
-    public function __construct(private readonly ChoiceValidationFinalizedDatasetService $choiceValidation) {}
+    public function __construct(private readonly ChoiceValidationFinalizedDatasetService $choiceValidation)
+    {
+    }
 
     public function approve(int $batchId, int $actorId): ChoiceOptimizationOmrBatch
     {

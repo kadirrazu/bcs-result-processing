@@ -19,7 +19,7 @@ final class NonCadreCircularNc1ContractTest extends TestCase
         $versionView = file_get_contents($root.'/resources/views/non-cadre/circular/version.blade.php');
 
         self::assertStringContainsString("prefix('circular')", $routes);
-        self::assertStringContainsString("'post_grade','post_serial','post_sub_serial','ministry','ministry_bn','entity','entity_bn','post_title','post_title_bn','post_code','post_count','bachelor_subject_codes','status','special_requirement','special_requirement_note'", $sheet);
+        self::assertStringContainsString("'post_grade', 'post_serial', 'post_sub_serial', 'ministry', 'ministry_bn', 'entity', 'entity_bn', 'post_title', 'post_title_bn', 'post_code', 'post_count', 'bachelor_subject_codes', 'status', 'special_requirement', 'special_requirement_note'", $sheet);
         self::assertStringContainsString("Unknown bachelor subject code(s)", $validator);
         self::assertStringContainsString("special_requirement_note is required", $validator);
         self::assertStringContainsString("status must be ACTIVE", $validator);

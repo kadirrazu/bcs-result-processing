@@ -39,7 +39,11 @@ final class ProcessPreliminaryImport implements ShouldQueue
         try {
             $batch = $service->process($this->batchId);
             $audit->recordByActorId(
-                'MARK_IMPORT_STAGED', $this->actorId, 'queued', 'staged', null,
+                'MARK_IMPORT_STAGED',
+                $this->actorId,
+                'queued',
+                'staged',
+                null,
                 ['staged_rows' => (int) $batch->staged_rows, 'original_name' => $batch->original_name],
                 batchId: $batch->id,
             );

@@ -80,25 +80,32 @@ final class ChoiceValidationController extends Controller
     public function template(ChoiceTemplateService $service): BinaryFileResponse
     {
         $this->authorize('viewAny', ChoiceSource::class);
-        $dir=storage_path('app/private/choice-validation');File::ensureDirectoryExists($dir);$path=$dir.'/choice-source-template.xlsx';$service->create($path);
-        return response()->download($path,'choice-source-template.xlsx')->deleteFileAfterSend();
+        $dir=storage_path('app/private/choice-validation');
+        File::ensureDirectoryExists($dir);
+        $path=$dir.'/choice-source-template.xlsx';
+        $service->create($path);
+
+        return response()->download($path, 'choice-source-template.xlsx')->deleteFileAfterSend();
     }
 
     public function upload(Request $request, ChoiceSourceImportService $service, ExaminationContext $context): RedirectResponse
     {
         $this->authorize('process', ChoiceSource::class);
-        $validated=$request->validate(['file'=>['required','file','mimes:xlsx,csv','max:102400']]);
-        $examId=$context->currentId();abort_if($examId===null,409,'No examination is selected.');
-        $batch=$service->enqueue($validated['file'],(int)$request->user()->id,(int)$examId);
-        return redirect()->route('choice-validation.import.show',$batch)->with('success','Choice source file queued for staging.');
+        $validated=$request->validate(['file'=>['required', 'file', 'mimes:xlsx,csv', 'max:102400']]);
+        $examId=$context->currentId();
+        abort_if($examId===null, 409, 'No examination is selected.');
+        $batch=$service->enqueue($validated['file'], (int) $request->user()->id, (int) $examId);
+
+        return redirect()->route('choice-validation.import.show', $batch)->with('success', 'Choice source file queued for staging.');
     }
 
     public function show(Request $request, ChoiceValidationImportBatch $batch): View
     {
         $this->authorize('viewAny', ChoiceSource::class);
-        $validation=trim((string)$request->query('validation','all'));$search=trim((string)$request->query('search',''));
-        $rows=$batch->stagingRows()->when($validation!=='all'&&$validation!=='',fn($q)=>$q->where('validation_status',$validation))
-            ->when($search!=='',fn($q)=>$q->where(fn($n)=>$n->where('reg',$search)->orWhere('user_id',$search)))
+        $validation=trim((string) $request->query('validation', 'all'));
+        $search=trim((string) $request->query('search', ''));
+        $rows=$batch->stagingRows()->when($validation!=='all'&&$validation!=='', fn ($q) =>$q->where('validation_status', $validation))
+            ->when($search!=='', fn ($q) =>$q->where(fn ($n) =>$n->where('reg', $search)->orWhere('user_id', $search)))
             ->orderByRaw("CASE validation_status WHEN 'invalid' THEN 0 WHEN 'valid' THEN 1 ELSE 2 END")->orderBy('source_row')->paginate(100)->withQueryString();
         $approvableRows = max(0, (int) $batch->valid_rows - (int) $batch->approved_rows);
         $corrections = ImportCorrectionEntry::query()
@@ -109,7 +116,12 @@ final class ChoiceValidationController extends Controller
             ->get();
 
         return view('choice-validation.import-show', compact(
-            'batch', 'rows', 'validation', 'search', 'approvableRows', 'corrections'
+            'batch',
+            'rows',
+            'validation',
+            'search',
+            'approvableRows',
+            'corrections'
         ));
     }
 
@@ -305,20 +317,20 @@ final class ChoiceValidationController extends Controller
 
     public function results(Request $request, ?ChoiceValidationRun $run=null): View
     {
-        $this->authorize('viewAny',ChoiceSource::class);
-        $run=$run?->exists?$run:ChoiceValidationRun::query()->latest('id')->first();
-        abort_if(!$run,404,'No Choice Validation run found.');
+        $this->authorize('viewAny', ChoiceSource::class);
+        $run=$run?->exists ? $run : ChoiceValidationRun::query()->latest('id')->first();
+        abort_if(! $run, 404, 'No Choice Validation run found.');
 
-        $status=trim((string)$request->query('status','all'));
-        $reason=trim((string)$request->query('reason',''));
-        $search=trim((string)$request->query('search',''));
+        $status=trim((string) $request->query('status', 'all'));
+        $reason=trim((string) $request->query('reason', ''));
+        $search=trim((string) $request->query('search', ''));
 
-        $base = ChoiceValidationResult::query()->where('validation_version',$run->validation_version);
+        $base = ChoiceValidationResult::query()->where('validation_version', $run->validation_version);
         $notApplicableBreakdown = (clone $base)
-            ->where('status','like','not_applicable%')
+            ->where('status', 'like', 'not_applicable%')
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
-            ->pluck('aggregate','status');
+            ->pluck('aggregate', 'status');
 
         $statusOptions = (clone $base)
             ->select('status')
@@ -329,18 +341,25 @@ final class ChoiceValidationController extends Controller
             ->values();
 
         $rows=(clone $base)
-            ->with(['items','registration'])
-            ->when($status!=='all'&&$status!=='',fn($q)=>$q->where('status',$status))
-            ->when($reason!=='',fn($q)=>$q->whereHas('items',fn($i)=>$i->where('reason_code',$reason)))
-            ->when($search!=='',fn($q)=>$q->where(fn($n)=>$n->where('reg',$search)->orWhere('user_id',$search)))
+            ->with(['items', 'registration'])
+            ->when($status!=='all'&&$status!=='', fn ($q) =>$q->where('status', $status))
+            ->when($reason!=='', fn ($q) =>$q->whereHas('items', fn ($i) =>$i->where('reason_code', $reason)))
+            ->when($search!=='', fn ($q) =>$q->where(fn ($n) =>$n->where('reg', $search)->orWhere('user_id', $search)))
             ->orderBy('reg')
             ->paginate(100)
             ->withQueryString();
 
         $reasonOptions = array_map(static fn (ChoiceValidationReason $case): string => $case->value, ChoiceValidationReason::cases());
 
-        return view('choice-validation.results',compact(
-            'run','rows','status','reason','search','reasonOptions','statusOptions','notApplicableBreakdown'
+        return view('choice-validation.results', compact(
+            'run',
+            'rows',
+            'status',
+            'reason',
+            'search',
+            'reasonOptions',
+            'statusOptions',
+            'notApplicableBreakdown'
         ));
     }
 

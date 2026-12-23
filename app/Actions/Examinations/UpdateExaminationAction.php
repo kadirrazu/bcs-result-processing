@@ -13,7 +13,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class UpdateExaminationAction
 {
-    public function __construct(private readonly ExaminationContext $context) {}
+    public function __construct(private readonly ExaminationContext $context)
+    {
+    }
 
     public function execute(Examination $examination, ExaminationData $data): Examination
     {

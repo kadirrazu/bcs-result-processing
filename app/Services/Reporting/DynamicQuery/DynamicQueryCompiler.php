@@ -15,7 +15,8 @@ final class DynamicQueryCompiler
         private readonly DynamicReportAuthority $authority,
         private readonly SemanticValueFormatter $formatter,
         private readonly ExaminationContext $examinationContext,
-    ) {}
+    ) {
+    }
 
     /** @return array{count:int,rows:array<int,array<string,mixed>>,columns:array<int,array<string,string>>,warnings:array<int,string>} */
     public function preview(array $definition): array
@@ -95,6 +96,7 @@ final class DynamicQueryCompiler
         $rows = $base->limit($size)->get()->map(function ($row) use ($fields): array {
             $out = [];
             foreach ($fields as $index => $id) $out[$id] = $row->{'f'.$index} ?? null;
+
             return $out;
         })->all();
         $rows = $this->formatter->formatRows($rows, $fields);
@@ -158,6 +160,7 @@ final class DynamicQueryCompiler
         $rows = $base->limit($size)->get()->map(function ($row) use ($aliases): array {
             $out = [];
             foreach ($aliases as $id => $alias) $out[$id] = $row->{$alias} ?? null;
+
             return $out;
         })->all();
         $rows = $this->formatter->formatRows($rows, $groups);
@@ -298,6 +301,7 @@ final class DynamicQueryCompiler
                     ->where('circular_entries.version', '=', $authority['circular_version']);
             });
         }
+
         return $query;
     }
 
@@ -357,16 +361,19 @@ final class DynamicQueryCompiler
 
         if (($meta['type'] ?? null) === 'choice-list') {
             $this->applyChoiceListCondition($query, $meta, $operator, $value, $boolean);
+
             return;
         }
 
         if (($meta['type'] ?? null) === 'boolean') {
             $this->applyBooleanCondition($query, $column, $operator, $value, $boolean);
+
             return;
         }
 
         if ($this->isComputedExpression($column)) {
             $this->applyComputedExpressionCondition($query, $column, $operator, $value, $value2, $boolean);
+
             return;
         }
 
@@ -467,7 +474,7 @@ final class DynamicQueryCompiler
         // Boolean semantic fields may be computed SQL expressions (for example
         // CFF means has_ff_quota = 2). Treat the configured expression as SQL,
         // never as a quoted identifier via Builder::where().
-        $sql = '(' . $expression . ') ' . ($operator === 'neq' ? '<>' : '=') . ' ?';
+        $sql = '('.$expression.') '.($operator === 'neq' ? '<>' : '=').' ?';
         $query->{$boolean === 'or' ? 'orWhereRaw' : 'whereRaw'}($sql, [$normalized]);
     }
 
@@ -489,6 +496,7 @@ final class DynamicQueryCompiler
             };
             $sql = $operator === 'is_blank' ? $blankSql : "NOT {$blankSql}";
             $query->{$boolean === 'or' ? 'orWhereRaw' : 'whereRaw'}($sql);
+
             return;
         }
 
@@ -507,6 +515,7 @@ final class DynamicQueryCompiler
                 $sql .= " AND FIND_IN_SET(?, COALESCE(dynamic_manual_adjustments.excluded_codes_csv, '')) = 0";
                 $bindings[] = $code;
             }
+
             return [$sql, $bindings];
         };
 
@@ -514,6 +523,7 @@ final class DynamicQueryCompiler
             [$sql, $bindings] = $containsSql($values[0]);
             if ($operator === 'not_contains_choice') $sql = "NOT ({$sql})";
             $query->{$boolean === 'or' ? 'orWhereRaw' : 'whereRaw'}($sql, $bindings);
+
             return;
         }
 
@@ -566,6 +576,7 @@ final class DynamicQueryCompiler
         if (in_array('allocation_disposition', $sources, true) && ! in_array('allocation', $sources, true)) {
             $sources[] = 'allocation';
         }
+
         return array_values(array_unique($sources));
     }
 
@@ -580,6 +591,7 @@ final class DynamicQueryCompiler
             foreach ((array) ($node['rules'] ?? []) as $child) if (is_array($child)) $walk($child);
         };
         $walk($conditions);
+
         return array_values(array_unique($ids));
     }
 
@@ -610,18 +622,25 @@ final class DynamicQueryCompiler
         $metadata = [];
         $sources = ['registrations'];
         foreach (array_values(array_unique(array_merge($fields, $groups))) as $id) {
-            $meta = $this->fieldMeta($id); $metadata[$id] = $meta; $sources[] = (string) $meta['source'];
+            $meta = $this->fieldMeta($id);
+            $metadata[$id] = $meta;
+            $sources[] = (string) $meta['source'];
         }
         foreach ($aggregates as $aggregate) {
-            $fieldId = (string) ($aggregate['field'] ?? ''); if ($fieldId === '') continue;
-            $meta = $this->fieldMeta($fieldId); $metadata[$fieldId] = $meta; $sources[] = (string) $meta['source'];
+            $fieldId = (string) ($aggregate['field'] ?? '');
+            if ($fieldId === '') continue;
+            $meta = $this->fieldMeta($fieldId);
+            $metadata[$fieldId] = $meta;
+            $sources[] = (string) $meta['source'];
         }
         foreach ($this->conditionFieldIds((array) ($definition['conditions'] ?? [])) as $fieldId) {
-            $meta = $this->fieldMeta($fieldId); $sources[] = (string) $meta['source'];
+            $meta = $this->fieldMeta($fieldId);
+            $sources[] = (string) $meta['source'];
         }
         foreach ((array) ($definition['sorts'] ?? []) as $sort) {
             if (! is_array($sort) || empty($sort['field'])) continue;
-            $meta = $this->fieldMeta((string) $sort['field']); $sources[] = (string) $meta['source'];
+            $meta = $this->fieldMeta((string) $sort['field']);
+            $sources[] = (string) $meta['source'];
         }
         $sources = $this->normalizeSources($sources);
         $authority = $this->authority->resolve($sources);
@@ -633,36 +652,65 @@ final class DynamicQueryCompiler
         $labels = (array) ($definition['labels'] ?? []);
 
         if ($mode === 'summary') {
-            $columns = []; $aliases = [];
+            $columns = [];
+            $aliases = [];
             $totals = $groups !== [] ? $this->summaryAggregateTotals(clone $base, $aggregates, $metadata) : [];
             foreach ($groups as $index => $id) {
                 $meta = $metadata[$id] ?? $this->fieldMeta($id);
                 if (! ($meta['groupable'] ?? false)) throw ValidationException::withMessages(['groups' => 'A selected field cannot be grouped.']);
-                $alias='g'.$index; $base->addSelect(DB::raw($meta['expression'].' as `'.$alias.'`'))->groupByRaw((string) $meta['expression']);
-                $aliases[$id]=$alias; $columns[]=['id'=>$id,'label'=>trim((string)($labels[$id]??'')) ?: (string)$meta['label'],'role'=>'group'];
+                $alias='g'.$index;
+                $base->addSelect(DB::raw($meta['expression'].' as `'.$alias.'`'))->groupByRaw((string) $meta['expression']);
+                $aliases[$id]=$alias;
+                $columns[]=['id'=>$id, 'label'=>trim((string) ($labels[$id]??'')) ?: (string) $meta['label'], 'role'=>'group'];
             }
             foreach ($aggregates as $index => $aggregate) {
-                $fieldId=(string)($aggregate['field']??''); $function=strtolower((string)($aggregate['function']??'')); if($fieldId===''||$function==='') continue;
+                $fieldId=(string) ($aggregate['field']??'');
+                $function=strtolower((string) ($aggregate['function']??''));
+                if($fieldId===''||$function==='') continue;
                 $meta=$metadata[$fieldId]??$this->fieldMeta($fieldId);
-                if(!in_array($function,(array)($meta['aggregates']??[]),true)) throw ValidationException::withMessages(['aggregates'=>'Aggregate function is not allowed for the selected field.']);
-                $sqlFunction=match($function){'count'=>'COUNT','count_distinct'=>'COUNT','sum'=>'SUM','avg'=>'AVG','min'=>'MIN','max'=>'MAX',default=>throw ValidationException::withMessages(['aggregates'=>'Unsupported aggregate function.'])};
-                $alias='a'.$index; $distinct=$function==='count_distinct'?'DISTINCT ':'';
+                if(! in_array($function, (array) ($meta['aggregates']??[]), true)) throw ValidationException::withMessages(['aggregates'=>'Aggregate function is not allowed for the selected field.']);
+                $sqlFunction=match($function) {
+                    'count'=>'COUNT','count_distinct'=>'COUNT','sum'=>'SUM','avg'=>'AVG','min'=>'MIN','max'=>'MAX',default=>throw ValidationException::withMessages(['aggregates'=>'Unsupported aggregate function.'])
+                };
+                $alias='a'.$index;
+                $distinct=$function==='count_distinct' ? 'DISTINCT ' : '';
                 $base->addSelect(DB::raw($sqlFunction.'('.$distinct.$meta['expression'].') as `'.$alias.'`'));
-                $id='aggregate.'.$index; $aliases[$id]=$alias;
-                $columns[]=['id'=>$id,'label'=>trim((string)($aggregate['label']??'')) ?: strtoupper(str_replace('_',' ',$function)).' · '.(string)$meta['label'],'role'=>'aggregate','function'=>$function];
+                $id='aggregate.'.$index;
+                $aliases[$id]=$alias;
+                $columns[]=['id'=>$id, 'label'=>trim((string) ($aggregate['label']??'')) ?: strtoupper(str_replace('_', ' ', $function)).' · '.(string) $meta['label'], 'role'=>'aggregate', 'function'=>$function];
             }
-            foreach($aggregates as $index=>$aggregate){$direction=strtolower((string)($aggregate['sort_direction']??''));if(in_array($direction,['asc','desc'],true))$base->orderByRaw('`a'.$index.'` '.strtoupper($direction));} foreach($groups as $id) $base->orderByRaw((string)($metadata[$id]['expression']??$this->fieldMeta($id)['expression']).' ASC');
+            foreach($aggregates as $index=>$aggregate) {
+                $direction=strtolower((string) ($aggregate['sort_direction']??''));
+                if(in_array($direction, ['asc', 'desc'], true))$base->orderByRaw('`a'.$index.'` '.strtoupper($direction));
+            } foreach($groups as $id) $base->orderByRaw((string) ($metadata[$id]['expression']??$this->fieldMeta($id)['expression']).' ASC');
             $formatter=$this->formatter;
-            $rows=(function() use($base,$aliases,$groups,$formatter){ foreach($base->cursor() as $row){$out=[];foreach($aliases as $id=>$alias)$out[$id]=$row->{$alias}??null;$formatted=$formatter->formatRows([$out],$groups);yield $formatted[0]??$out;}})();
-            return ['count'=>$count,'columns'=>$columns,'rows'=>$rows,'totals'=>$totals,'total_label'=>$totals!==[]?'GRAND TOTAL':null,'warnings'=>$authority['warnings'],'authority'=>$authority];
+            $rows=(function () use ($base, $aliases, $groups, $formatter) {
+                foreach($base->cursor() as $row) {
+                    $out=[];
+                    foreach($aliases as $id=>$alias)$out[$id]=$row->{$alias}??null;
+                    $formatted=$formatter->formatRows([$out], $groups);
+                    yield $formatted[0]??$out;
+                }
+            })();
+
+            return ['count'=>$count, 'columns'=>$columns, 'rows'=>$rows, 'totals'=>$totals, 'total_label'=>$totals!==[] ? 'GRAND TOTAL' : null, 'warnings'=>$authority['warnings'], 'authority'=>$authority];
         }
 
         foreach($fields as $index=>$id) $base->addSelect(DB::raw($metadata[$id]['expression'].' as `f'.$index.'`'));
-        $this->applySorts($base,(array)($definition['sorts']??[]));
-        $columns=[]; foreach($fields as $id)$columns[]=['id'=>$id,'label'=>trim((string)($labels[$id]??'')) ?: (string)$metadata[$id]['label']];
+        $this->applySorts($base, (array) ($definition['sorts']??[]));
+        $columns=[];
+        foreach($fields as $id)$columns[]=['id'=>$id, 'label'=>trim((string) ($labels[$id]??'')) ?: (string) $metadata[$id]['label']];
         $formatter=$this->formatter;
-        $rows=(function() use($base,$fields,$formatter){foreach($base->cursor() as $row){$out=[];foreach($fields as $index=>$id)$out[$id]=$row->{'f'.$index}??null;$formatted=$formatter->formatRows([$out],$fields);yield $formatted[0]??$out;}})();
-        return ['count'=>$count,'columns'=>$columns,'rows'=>$rows,'totals'=>[],'total_label'=>null,'warnings'=>$authority['warnings'],'authority'=>$authority];
+        $rows=(function () use ($base, $fields, $formatter) {
+            foreach($base->cursor() as $row) {
+                $out=[];
+                foreach($fields as $index=>$id)$out[$id]=$row->{'f'.$index}??null;
+                $formatted=$formatter->formatRows([$out], $fields);
+                yield $formatted[0]??$out;
+            }
+        })();
+
+        return ['count'=>$count, 'columns'=>$columns, 'rows'=>$rows, 'totals'=>[], 'total_label'=>null, 'warnings'=>$authority['warnings'], 'authority'=>$authority];
     }
 
     /** @return array<string,mixed> */
@@ -703,6 +751,7 @@ final class DynamicQueryCompiler
         foreach ((array) ($definition['sorts'] ?? []) as $sort) if (is_array($sort) && ! empty($sort['field'])) $ids[] = (string) $sort['field'];
         $sources = ['registrations'];
         foreach (array_values(array_unique(array_filter(array_map('strval', $ids)))) as $id) $sources[] = (string) $this->fieldMeta($id)['source'];
+
         return $this->authority->resolve($this->normalizeSources($sources));
     }
 

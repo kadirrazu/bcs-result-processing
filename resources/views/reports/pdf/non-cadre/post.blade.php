@@ -18,7 +18,7 @@ h2{font-size:12px;margin:0 0 4px}
     <thead>
         <tr>
             <th>SL</th>
-            <th>Common Merit</th>
+            <th> {{ $meritLabel }}</th>
             @if($mode === 'booklet')
                 <th>Candidate Information</th>
             @endif

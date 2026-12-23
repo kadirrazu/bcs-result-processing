@@ -14,12 +14,15 @@ final class NonCadreCircularValidator
         $integer = static function ($value, string $field, bool $required = false) use (&$errors): ?int {
             if ($value === null || trim((string) $value) === '') {
                 if ($required) $errors[] = "$field is required.";
+
                 return null;
             }
             if (filter_var($value, FILTER_VALIDATE_INT) === false || (int) $value < 0) {
                 $errors[] = "$field must be a non-negative integer.";
+
                 return null;
             }
+
             return (int) $value;
         };
 
@@ -29,7 +32,7 @@ final class NonCadreCircularValidator
         $postCount = $integer($row['post_count'] ?? null, 'post_count', true);
         if ($postCount !== null && $postCount < 1) $errors[] = 'post_count must be at least 1.';
 
-        $requiredText = ['ministry','ministry_bn','entity','entity_bn','post_title','post_title_bn','post_code','status'];
+        $requiredText = ['ministry', 'ministry_bn', 'entity', 'entity_bn', 'post_title', 'post_title_bn', 'post_code', 'status'];
         $normalizedText = [];
         foreach ($requiredText as $field) {
             $normalizedText[$field] = $text($row[$field] ?? null);
@@ -40,7 +43,7 @@ final class NonCadreCircularValidator
         if ($status !== 'ACTIVE') $errors[] = 'status must be ACTIVE for an effective Non-Cadre circular post.';
 
         $specialRaw = trim((string) ($row['special_requirement'] ?? '0'));
-        if (! in_array($specialRaw, ['0','1'], true)) $errors[] = 'special_requirement must be 0 or 1.';
+        if (! in_array($specialRaw, ['0', '1'], true)) $errors[] = 'special_requirement must be 0 or 1.';
         $special = $specialRaw === '1';
         $specialNote = $text($row['special_requirement_note'] ?? null);
         if ($special && $specialNote === null) $errors[] = 'special_requirement_note is required when special_requirement is 1.';

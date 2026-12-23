@@ -13,7 +13,9 @@ use Throwable;
 /** Validate staged rows in large set-oriented chunks without touching main registrations. */
 final class RegistrationStagingValidationService
 {
-    public function __construct(private readonly RegistrationMasterMap $maps) {}
+    public function __construct(private readonly RegistrationMasterMap $maps)
+    {
+    }
 
     public function validate(int $batchId): RegistrationImportBatch
     {
@@ -55,8 +57,16 @@ final class RegistrationStagingValidationService
                 ->where('batch_id', $batchId)
                 ->orderBy('id')
                 ->chunkById($chunkSize, function ($rows) use (
-                    $batch, $masters, $duplicateRegs, $duplicateUsers,
-                    &$processed, &$valid, &$warnings, &$invalid, &$conflicts, $total
+                    $batch,
+                    $masters,
+                    $duplicateRegs,
+                    $duplicateUsers,
+                    &$processed,
+                    &$valid,
+                    &$warnings,
+                    &$invalid,
+                    &$conflicts,
+                    $total
                 ): void {
                     $regs = [];
                     $users = [];
@@ -319,12 +329,14 @@ final class RegistrationStagingValidationService
 
         if (preg_match('/^\d{4}$/', $raw) !== 1) {
             $errors[] = "{$label} must be a four-digit year.";
+
             return null;
         }
 
         $year = (int) $raw;
         if ($year < 1900 || $year > ((int) date('Y') + 1)) {
             $errors[] = "{$label} must be between 1900 and next calendar year.";
+
             return null;
         }
 

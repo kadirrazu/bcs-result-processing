@@ -235,19 +235,19 @@ return [
         'written.qualified_track' => [
             'label' => 'Written Qualified Track', 'module' => 'Written', 'type' => 'enum',
             'source' => 'written', 'expression' => 'written_results.written_qualified_track',
-            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['GG'=>'GG','TT'=>'TT','GT'=>'GT','GN'=>'GN','T'=>'T'],
+            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['GG'=>'GG', 'TT'=>'TT', 'GT'=>'GT', 'GN'=>'GN', 'T'=>'T'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'written.general_result' => [
             'label' => 'Written General Result', 'module' => 'Written', 'type' => 'enum',
             'source' => 'written', 'expression' => 'written_results.general_result_status',
-            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['pass'=>'Pass','fail'=>'Fail','not_applicable'=>'Not Applicable'],
+            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['pass'=>'Pass', 'fail'=>'Fail', 'not_applicable'=>'Not Applicable'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'written.technical_result' => [
             'label' => 'Written Technical Result', 'module' => 'Written', 'type' => 'enum',
             'source' => 'written', 'expression' => 'written_results.technical_result_status',
-            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['pass'=>'Pass','fail'=>'Fail','not_applicable'=>'Not Applicable'],
+            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['pass'=>'Pass', 'fail'=>'Fail', 'not_applicable'=>'Not Applicable'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'written.general_total' => [
@@ -271,73 +271,73 @@ return [
         'viva.result_status' => [
             'label' => 'Viva Result', 'module' => 'Viva', 'type' => 'enum',
             'source' => 'viva', 'expression' => 'viva_results.viva_result_status',
-            'operators' => ['eq', 'neq', 'in'], 'options' => ['pass'=>'Pass','fail'=>'Fail','pending'=>'Pending','not_applicable'=>'Not Applicable'],
+            'operators' => ['eq', 'neq', 'in'], 'options' => ['pass'=>'Pass', 'fail'=>'Fail', 'pending'=>'Pending', 'not_applicable'=>'Not Applicable'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'viva.attendance_status' => [
             'label' => 'Viva Attendance', 'module' => 'Viva', 'type' => 'enum',
             'source' => 'viva', 'expression' => 'viva_results.attendance_status',
-            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['appeared'=>'Appeared','absent'=>'Absent'],
+            'operators' => ['eq', 'neq', 'in', 'is_blank', 'is_not_blank'], 'options' => ['appeared'=>'Appeared', 'absent'=>'Absent'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'viva.issue_flag' => [
             'label' => 'Viva Issue Flag', 'module' => 'Viva', 'type' => 'boolean',
             'source' => 'viva', 'expression' => 'viva_results.issue_flag',
-            'operators' => ['eq'], 'options' => ['1'=>'Yes','0'=>'No'],
+            'operators' => ['eq'], 'options' => ['1'=>'Yes', '0'=>'No'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'viva.invalid_flag' => [
             'label' => 'Viva Invalid Flag', 'module' => 'Viva', 'type' => 'boolean',
             'source' => 'viva', 'expression' => 'viva_results.invalid_flag',
-            'operators' => ['eq'], 'options' => ['1'=>'Yes','0'=>'No'],
+            'operators' => ['eq'], 'options' => ['1'=>'Yes', '0'=>'No'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'tabulation.preliminary_mark' => [
             'label' => 'Tabulation Preliminary Mark', 'module' => 'Tabulation', 'type' => 'number',
             'source' => 'tabulation', 'expression' => 'tabulation_results.preliminary_mark',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'is_blank', 'is_not_blank'],
-            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'tabulation.general_written_total' => [
             'label' => 'Tabulation General Written Total', 'module' => 'Tabulation', 'type' => 'number',
             'source' => 'tabulation', 'expression' => 'tabulation_results.general_written_total',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'is_blank', 'is_not_blank'],
-            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'tabulation.technical_written_total' => [
             'label' => 'Tabulation Technical Written Total', 'module' => 'Tabulation', 'type' => 'number',
             'source' => 'tabulation', 'expression' => 'tabulation_results.technical_written_total',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'is_blank', 'is_not_blank'],
-            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'tabulation.viva_mark' => [
             'label' => 'Tabulation Viva Mark', 'module' => 'Tabulation', 'type' => 'number',
             'source' => 'tabulation', 'expression' => 'tabulation_results.viva_mark',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'is_blank', 'is_not_blank'],
-            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'tabulation.general_grand_total' => [
             'label' => 'General Grand Total', 'module' => 'Tabulation', 'type' => 'number',
             'source' => 'tabulation', 'expression' => 'tabulation_results.general_grand_total',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'is_blank', 'is_not_blank'],
-            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'tabulation.technical_grand_total' => [
             'label' => 'Technical Grand Total', 'module' => 'Tabulation', 'type' => 'number',
             'source' => 'tabulation', 'expression' => 'tabulation_results.technical_grand_total',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'is_blank', 'is_not_blank'],
-            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => false, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'tabulation.general_merit_eligible' => [
             'label' => 'General Merit Eligible', 'module' => 'Tabulation', 'type' => 'boolean',
             'source' => 'tabulation', 'expression' => 'tabulation_results.general_merit_eligible',
-            'operators' => ['eq'], 'options' => ['1'=>'Yes','0'=>'No'],
+            'operators' => ['eq'], 'options' => ['1'=>'Yes', '0'=>'No'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
         'tabulation.technical_merit_eligible' => [
             'label' => 'Technical Merit Eligible', 'module' => 'Tabulation', 'type' => 'boolean',
             'source' => 'tabulation', 'expression' => 'tabulation_results.technical_merit_eligible',
-            'operators' => ['eq'], 'options' => ['1'=>'Yes','0'=>'No'],
+            'operators' => ['eq'], 'options' => ['1'=>'Yes', '0'=>'No'],
             'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count'],
         ],
 
@@ -376,7 +376,7 @@ return [
             'label' => 'Registration Choice Count', 'module' => 'Choice Validation', 'type' => 'number',
             'source' => 'choice_validation', 'expression' => 'COALESCE(dynamic_registration_choices.choice_count,0)',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'],
-            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'choice_validation.validated_choices' => [
             'label' => 'Validated Choice Codes', 'module' => 'Choice Validation', 'type' => 'choice-list',
@@ -389,7 +389,7 @@ return [
             'label' => 'Validated Choice Count', 'module' => 'Choice Validation', 'type' => 'number',
             'source' => 'choice_validation', 'expression' => 'choice_validation_results.validated_choice_count',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'],
-            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'choice_optimization.optimized_choices' => [
             'label' => 'Optimized Choice Codes', 'module' => 'Choice Optimization', 'type' => 'choice-list',
@@ -404,7 +404,7 @@ return [
             'source' => 'choice_optimization',
             'expression' => 'COALESCE(JSON_LENGTH(COALESCE(choice_optimization_historical_choices.post_historical_choice_codes, choice_optimization_historical_choices.input_choice_codes)),0)',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'],
-            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'choice_optimization.removed_choices' => [
             'label' => 'Removed Choice Codes', 'module' => 'Choice Optimization', 'type' => 'choice-list',
@@ -419,7 +419,7 @@ return [
             'source' => 'choice_optimization',
             'expression' => '(COALESCE(JSON_LENGTH(choice_optimization_historical_choices.removed_choice_codes),0)+COALESCE(JSON_LENGTH(choice_optimization_historical_choices.track_removed_choice_codes),0))',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'],
-            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'choice_optimization.allocation_ready_choices' => [
             'label' => 'Allocation Ready Choice Codes', 'module' => 'Choice Optimization', 'type' => 'choice-list',
@@ -432,7 +432,7 @@ return [
             'label' => 'Allocation Ready Choice Count', 'module' => 'Choice Optimization', 'type' => 'number',
             'source' => 'choice_optimization', 'expression' => 'COALESCE(JSON_LENGTH(choice_optimization_historical_choices.final_choice_codes),0)',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'],
-            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
         'choice_optimization.final_allocation_ready_choices' => [
             'label' => 'Final Allocation Ready Choice Codes', 'module' => 'Choice Optimization', 'type' => 'choice-list',
@@ -447,7 +447,7 @@ return [
             'label' => 'Final Allocation Ready Choice Count', 'module' => 'Choice Optimization', 'type' => 'number',
             'source' => 'choice_optimization', 'expression' => 'GREATEST(COALESCE(JSON_LENGTH(choice_optimization_historical_choices.final_choice_codes),0)-COALESCE(dynamic_manual_adjustments.excluded_count,0),0)',
             'operators' => ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'],
-            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count','min','max','avg','sum'],
+            'selectable' => true, 'sortable' => true, 'groupable' => true, 'aggregates' => ['count', 'min', 'max', 'avg', 'sum'],
         ],
 
         'circular.effective_code' => [

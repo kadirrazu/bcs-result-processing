@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services\Merit;
 
 use App\Models\MeritProcessingState;
@@ -11,7 +12,8 @@ final class MeritStaleService
         private readonly MeritReadinessService $readiness,
         private readonly MeritSourceSnapshotComparator $snapshots,
         private readonly DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     /**
      * Lightweight stale synchronization for page requests.

@@ -16,11 +16,11 @@ final class TechnicalCadreSummaryVisualContractTest extends TestCase
         self::assertStringContainsString('font-size:10.25px', $style);
         self::assertStringContainsString("@include('reporting.allocation-verification._verification-table-style')", $pdfView);
 
-        foreach (['avr-sum-post','avr-sum-eligible','avr-sum-allocated','avr-sum-nonallocated','avr-sum-other','avr-sum-none'] as $class) {
+        foreach (['avr-sum-post', 'avr-sum-eligible', 'avr-sum-allocated', 'avr-sum-nonallocated', 'avr-sum-other', 'avr-sum-none'] as $class) {
             self::assertStringContainsString($class, $summary);
         }
 
-        foreach (['sum-post','sum-eligible','sum-allocated','sum-nonallocated','sum-other','sum-none'] as $class) {
+        foreach (['sum-post', 'sum-eligible', 'sum-allocated', 'sum-nonallocated', 'sum-other', 'sum-none'] as $class) {
             self::assertStringContainsString($class, $pdfSummary);
         }
 

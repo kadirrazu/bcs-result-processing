@@ -18,7 +18,7 @@ return new class extends Migration {
             $table->string('matching_algorithm', 60);
             $table->foreignId('created_by')->nullable();
             $table->timestamp('created_at')->useCurrent();
-            $table->index(['phase','created_at'], 'hist_pun_screen_phase_idx');
+            $table->index(['phase', 'created_at'], 'hist_pun_screen_phase_idx');
         });
         Schema::connection('exam')->create('historical_punishment_screening_matches', function (Blueprint $table): void {
             $table->id();
@@ -37,8 +37,8 @@ return new class extends Migration {
             $table->timestamp('reviewed_at')->nullable();
             $table->text('review_note')->nullable();
             $table->timestamps();
-            $table->index(['run_id','match_status'], 'hist_pun_match_run_status_idx');
-            $table->index(['run_id','punishment_active'], 'hist_pun_match_run_active_idx');
+            $table->index(['run_id', 'match_status'], 'hist_pun_match_run_status_idx');
+            $table->index(['run_id', 'punishment_active'], 'hist_pun_match_run_active_idx');
         });
     }
     public function down(): void

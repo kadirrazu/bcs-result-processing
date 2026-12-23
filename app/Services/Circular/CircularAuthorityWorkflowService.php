@@ -20,7 +20,8 @@ final class CircularAuthorityWorkflowService
         private readonly CircularAuditService $audit,
         private readonly CircularDatasetHasher $datasetHasher,
         private readonly \App\Services\Dependencies\DownstreamStalePropagationService $downstream,
-    ) {}
+    ) {
+    }
 
     public function datasetHash(int $version): string
     {
@@ -69,6 +70,7 @@ final class CircularAuthorityWorkflowService
             ]);
 
             $this->audit->record('circular_authority_preview_generated', $actor, null, ['status', 'authority_preview'], null, ['preview_id' => $preview->id, 'version' => $version, 'dataset_hash' => $hash], ['preview_id' => $preview->id]);
+
             return $preview;
         });
     }
@@ -109,6 +111,7 @@ final class CircularAuthorityWorkflowService
             ]);
 
             $this->audit->record('circular_authority_preview_confirmed', $actor, $notes, ['status', 'confirmed_version'], ['status' => CircularProcessingStatus::PreviewGenerated->value], ['status' => CircularProcessingStatus::Confirmed->value, 'version' => $version], ['preview_id' => $preview->id, 'confirmation_id' => $confirmation->id, 'dataset_hash' => $preview->dataset_hash]);
+
             return $confirmation;
         });
     }
@@ -151,7 +154,10 @@ final class CircularAuthorityWorkflowService
     private function state(bool $lock = false): CircularProcessingState
     {
         $query = CircularProcessingState::query()->where('id', 1);
-        if ($lock) { $query->lockForUpdate(); }
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
         return $query->firstOrCreate(['id' => 1], ['status' => CircularProcessingStatus::NotStarted, 'current_version' => 0]);
     }
 }

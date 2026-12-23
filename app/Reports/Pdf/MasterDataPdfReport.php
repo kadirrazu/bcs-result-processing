@@ -21,7 +21,8 @@ final class MasterDataPdfReport
         private readonly MasterDataExportQuery $query,
         private readonly BanglaPdfFontResolver $fontResolver,
         private readonly ReportThemeManager $themeManager,
-    ) {}
+    ) {
+    }
 
     /** @return array{content: string, filename: string} */
     public function generate(MasterDataExportDefinition $definition): array

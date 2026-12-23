@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\Schema;
 
 final class DownstreamStalePropagationService
 {
-    public function __construct(private readonly AllocationRunStaleService $allocationStale) {}
+    public function __construct(private readonly AllocationRunStaleService $allocationStale)
+    {
+    }
 
     /**
      * Canonical dependency graph.

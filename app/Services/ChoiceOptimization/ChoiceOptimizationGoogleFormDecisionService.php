@@ -11,7 +11,8 @@ final class ChoiceOptimizationGoogleFormDecisionService
 {
     public function __construct(
         private readonly ChoiceOptimizationHistoricalStalenessService $staleness,
-    ) {}
+    ) {
+    }
 
     public function update(bool $enabled, ?int $actorId): ChoiceOptimizationSetting
     {

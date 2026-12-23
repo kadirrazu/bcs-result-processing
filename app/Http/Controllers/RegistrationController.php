@@ -24,7 +24,8 @@ final class RegistrationController extends Controller
     public function __construct(
         private readonly ListRegistrationsQuery $listRegistrations,
         private readonly RegistrationFormOptions $formOptions,
-    ) {}
+    ) {
+    }
 
     public function index(Request $request): View
     {

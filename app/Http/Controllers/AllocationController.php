@@ -228,12 +228,19 @@ final class AllocationController extends Controller
             if ($subA === null && $subB !== null) return -1;
             if ($subA !== null && $subB === null) return 1;
             if ((int) $subA !== (int) $subB) return (int) $subA <=> (int) $subB;
+
             return (int) $left->cadre_code <=> (int) $right->cadre_code;
         })->values();
 
         return view('allocation.input-freeze-show', compact(
-            'freeze', 'queues', 'candidateMap', 'cadreSummaries', 'summaryEntries',
-            'cadreCode', 'reg', 'candidateSearchSummary'
+            'freeze',
+            'queues',
+            'candidateMap',
+            'cadreSummaries',
+            'summaryEntries',
+            'cadreCode',
+            'reg',
+            'candidateSearchSummary'
         ));
     }
 
@@ -278,7 +285,13 @@ final class AllocationController extends Controller
         $queueTotal = $freeze->queueEntries()->where('circular_entry_id', $circularEntry->id)->count();
 
         return view('allocation.input-freeze-cadre-queue', compact(
-            'freeze', 'circularEntry', 'queues', 'candidateMap', 'queueTotal', 'reg', 'quota'
+            'freeze',
+            'circularEntry',
+            'queues',
+            'candidateMap',
+            'queueTotal',
+            'reg',
+            'quota'
         ));
     }
 
@@ -478,6 +491,7 @@ final class AllocationController extends Controller
             $ledgers = $ledgers->filter(function ($ledger) use ($ledgerSearch, $abbreviationByCode): bool {
                 $code = (string) $ledger->cadre_code;
                 $abbr = strtoupper((string) $abbreviationByCode->get((int) $ledger->cadre_code, ''));
+
                 return str_contains(strtoupper($code), $ledgerSearch) || str_contains($abbr, $ledgerSearch);
             })->values();
         }
@@ -488,6 +502,7 @@ final class AllocationController extends Controller
         /* Candidate-result cadre filter remains based only on cadres present in this run. */
         $cadreOptions = $allLedgers->map(function ($ledger) use ($abbreviationByCode): array {
             $entry = $ledger->circularEntry;
+
             return [
                 'code' => (int) $ledger->cadre_code,
                 'abbr' => (string) $abbreviationByCode->get((int) $ledger->cadre_code, ''),
@@ -500,9 +515,20 @@ final class AllocationController extends Controller
         $a4GateReady = (bool) ($readiness->inspectDashboard()['ready'] ?? false);
 
         return view('allocation.run-show', compact(
-            'run', 'results', 'ledgers', 'reg', 'cadreCode', 'basis', 'decisionStatus',
-            'cadreOptions', 'abbreviationByCode', 'latestA4Run', 'a4GateReady',
-            'ledgerSearch', 'ledgerCadreCode', 'ledgerCadreOptions'
+            'run',
+            'results',
+            'ledgers',
+            'reg',
+            'cadreCode',
+            'basis',
+            'decisionStatus',
+            'cadreOptions',
+            'abbreviationByCode',
+            'latestA4Run',
+            'a4GateReady',
+            'ledgerSearch',
+            'ledgerCadreCode',
+            'ledgerCadreOptions'
         ));
     }
 
@@ -551,8 +577,14 @@ final class AllocationController extends Controller
         ])->unique('code')->sortBy('code')->values();
 
         return view('allocation.run-candidates', compact(
-            'run', 'results', 'reg', 'cadreCode', 'basis', 'decisionStatus',
-            'cadreOptions', 'abbreviationByCode'
+            'run',
+            'results',
+            'reg',
+            'cadreCode',
+            'basis',
+            'decisionStatus',
+            'cadreOptions',
+            'abbreviationByCode'
         ));
     }
 
@@ -590,8 +622,14 @@ final class AllocationController extends Controller
             ?: '—';
 
         return view('allocation.run-cadre-results', compact(
-            'run', 'ledger', 'circularEntry', 'results', 'reg', 'basis',
-            'decisionStatus', 'abbr'
+            'run',
+            'ledger',
+            'circularEntry',
+            'results',
+            'reg',
+            'basis',
+            'decisionStatus',
+            'abbr'
         ));
     }
 
@@ -601,8 +639,7 @@ final class AllocationController extends Controller
         AllocationRun $run,
         ExaminationContext $context,
         AllocationReadinessService $readiness,
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $examId = $context->currentId();
         abort_if($examId === null, 409, 'No examination selected.');
 
@@ -668,10 +705,12 @@ final class AllocationController extends Controller
                 ],
                 'created_at' => now(),
             ]);
+
             return $a4;
         });
 
         ProcessAllocationA4::dispatch((int) $examId, (int) $a4Run->id, $actorId ? (int) $actorId : null);
+
         return redirect()->route('allocation.a4.processing', $a4Run)
             ->with('success', "Allocation A4 run v{$a4Run->version} queued. A3 remains unchanged.");
     }
@@ -728,6 +767,7 @@ final class AllocationController extends Controller
             $ledgers = $ledgers->filter(function ($ledger) use ($ledgerSearch, $abbreviationByCode): bool {
                 $code = (string) $ledger->cadre_code;
                 $abbr = strtoupper((string) $abbreviationByCode->get((int) $ledger->cadre_code, ''));
+
                 return str_contains(strtoupper($code), $ledgerSearch) || str_contains($abbr, $ledgerSearch);
             })->values();
         }
@@ -736,8 +776,12 @@ final class AllocationController extends Controller
         }
 
         return view('allocation.a4-show', compact(
-            'a4Run', 'ledgers', 'ledgerSearch', 'ledgerCadreCode',
-            'ledgerCadreOptions', 'abbreviationByCode'
+            'a4Run',
+            'ledgers',
+            'ledgerSearch',
+            'ledgerCadreCode',
+            'ledgerCadreOptions',
+            'abbreviationByCode'
         ));
     }
 
@@ -791,9 +835,17 @@ final class AllocationController extends Controller
             ->keyBy('id');
 
         return view('allocation.a4-candidates', compact(
-            'a4Run', 'results', 'reg', 'cadreCode', 'basis', 'movement',
-            'cadreOptions', 'abbreviationByCode', 'movements',
-            'movementRegistrationNumbers', 'movementOperators'
+            'a4Run',
+            'results',
+            'reg',
+            'cadreCode',
+            'basis',
+            'movement',
+            'cadreOptions',
+            'abbreviationByCode',
+            'movements',
+            'movementRegistrationNumbers',
+            'movementOperators'
         ));
     }
 
@@ -832,8 +884,15 @@ final class AllocationController extends Controller
         $cadreAbbreviation = (string) $abbreviationByCode->get((int) $ledger->cadre_code, '—');
 
         return view('allocation.a4-cadre-results', compact(
-            'a4Run', 'ledger', 'circularEntry', 'results', 'reg', 'basis',
-            'movement', 'cadreAbbreviation', 'abbreviationByCode'
+            'a4Run',
+            'ledger',
+            'circularEntry',
+            'results',
+            'reg',
+            'basis',
+            'movement',
+            'cadreAbbreviation',
+            'abbreviationByCode'
         ));
     }
 
@@ -890,12 +949,14 @@ final class AllocationController extends Controller
     public function finalizeSettings(Request $request, AllocationSettingsService $service): RedirectResponse
     {
         $service->finalize($request->user()?->id);
+
         return back()->with('success', 'Current config/allocation.php values finalized and frozen for this examination.');
     }
 
     public function seatTemplate(AllocationSeatBreakupService $service): BinaryFileResponse
     {
         $path = $service->templatePath();
+
         return response()->download($path, 'allocation-seat-breakup.xlsx')->deleteFileAfterSend(true);
     }
 
@@ -903,6 +964,7 @@ final class AllocationController extends Controller
     {
         $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls', 'max:20480']]);
         $v = $service->import($request->file('file'), $request->user()?->id);
+
         return back()->with('success', "Seat Breakup v{$v->version} validated. Finalize it before Allocation.");
     }
 
@@ -947,6 +1009,7 @@ final class AllocationController extends Controller
     public function finalizeSeatBreakup(Request $request, AllocationSeatBreakupVersion $version, AllocationSeatBreakupService $service): RedirectResponse
     {
         $service->finalize($version, $request->user()?->id);
+
         return back()->with('success', "Seat Breakup v{$version->version} finalized/frozen.");
     }
 
@@ -985,7 +1048,7 @@ final class AllocationController extends Controller
                     'allocation_a5' => 'A5 requires the latest current, non-stale completed A4 Phase-2 result.',
                 ]);
             }
-            if (AllocationA5Run::query()->whereIn('status', ['queued','running'])->exists()) {
+            if (AllocationA5Run::query()->whereIn('status', ['queued', 'running'])->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'allocation_a5' => 'Another A5 validity check is already queued or running.',
                 ]);
@@ -1017,10 +1080,12 @@ final class AllocationController extends Controller
                 ],
                 'created_at' => now(),
             ]);
+
             return $run;
         });
 
         ProcessAllocationA5::dispatch((int) $examId, (int) $a5->id, $actorId ? (int) $actorId : null);
+
         return redirect()->route('allocation.a5.processing', $a5)
             ->with('success', "A5 validity check v{$a5->version} queued. A4 result remains unchanged.");
     }
@@ -1035,16 +1100,17 @@ final class AllocationController extends Controller
             'progress_total' => (int) $a5Run->progress_total,
             'message' => (string) ($a5Run->progress_message ?: ''),
             'error' => (string) ($a5Run->failure_message ?: ''),
-            'view_url' => in_array((string) $a5Run->status, ['validated_ok','validated_failed','finalized'], true)
+            'view_url' => in_array((string) $a5Run->status, ['validated_ok', 'validated_failed', 'finalized'], true)
                 ? route('allocation.a5.show', $a5Run) : null,
         ]);
     }
 
     public function showA5Processing(AllocationA5Run $a5Run): View|RedirectResponse
     {
-        if (in_array((string) $a5Run->status, ['validated_ok','validated_failed','finalized'], true)) {
+        if (in_array((string) $a5Run->status, ['validated_ok', 'validated_failed', 'finalized'], true)) {
             return redirect()->route('allocation.a5.show', $a5Run);
         }
+
         return view('allocation.a5-processing', ['a5Run' => $a5Run->load('a4Run')]);
     }
 
@@ -1074,22 +1140,30 @@ final class AllocationController extends Controller
             $b = $entries->get((int) $right->circular_entry_id);
             $typeA = (string) ($a?->cadre_type?->value ?? $a?->cadre_type ?? '');
             $typeB = (string) ($b?->cadre_type?->value ?? $b?->cadre_type ?? '');
-            $rank = static fn (string $type): int => match ($type) { 'GG' => 0, 'TT' => 1, default => 2 };
+            $rank = static fn (string $type): int => match ($type) {
+                'GG' => 0, 'TT' => 1, default => 2
+            };
             if ($rank($typeA) !== $rank($typeB)) return $rank($typeA) <=> $rank($typeB);
             if ((int) ($a?->cadre_serial ?? PHP_INT_MAX) !== (int) ($b?->cadre_serial ?? PHP_INT_MAX)) {
                 return (int) ($a?->cadre_serial ?? PHP_INT_MAX) <=> (int) ($b?->cadre_serial ?? PHP_INT_MAX);
             }
-            $subA = $a?->sub_serial; $subB = $b?->sub_serial;
+            $subA = $a?->sub_serial;
+            $subB = $b?->sub_serial;
             if ($subA === null && $subB !== null) return -1;
             if ($subA !== null && $subB === null) return 1;
             if ((int) $subA !== (int) $subB) return (int) $subA <=> (int) $subB;
+
             return (int) $left->id <=> (int) $right->id;
         })->values();
 
         $abbreviationByCode = $this->a4Abbreviations($capacityResults->pluck('cadre_code'));
 
         return view('allocation.a5-show', compact(
-            'a5Run', 'capacityResults', 'candidateStats', 'entries', 'abbreviationByCode'
+            'a5Run',
+            'capacityResults',
+            'candidateStats',
+            'entries',
+            'abbreviationByCode'
         ));
     }
 
@@ -1141,8 +1215,15 @@ final class AllocationController extends Controller
             ->orderBy('reg')
             ->paginate(100)
             ->withQueryString();
+
         return view('allocation.a5-candidates', compact(
-            'a5Run', 'results', 'status', 'search', 'cadreCode', 'cadreOptions', 'abbreviationByCode'
+            'a5Run',
+            'results',
+            'status',
+            'search',
+            'cadreCode',
+            'cadreOptions',
+            'abbreviationByCode'
         ));
     }
 
@@ -1179,14 +1260,22 @@ final class AllocationController extends Controller
         $candidateFailed = $a5Run->candidateResults()->where('circular_entry_id', (int) $circularEntry->id)->where('overall_status', 'FAIL')->count();
 
         return view('allocation.a5-cadre-results', compact(
-            'a5Run', 'circularEntry', 'capacity', 'results', 'status', 'reg',
-            'cadreAbbreviation', 'candidatePassed', 'candidateFailed'
+            'a5Run',
+            'circularEntry',
+            'capacity',
+            'results',
+            'status',
+            'reg',
+            'cadreAbbreviation',
+            'candidatePassed',
+            'candidateFailed'
         ));
     }
 
     public function finalizeA5(Request $request, AllocationA5Run $a5Run, AllocationA5ValidityService $service): RedirectResponse
     {
         $finalized = $service->finalize($a5Run, $request->user()?->id ? (int) $request->user()->id : null);
+
         return redirect()->route('allocation.a5.show', $finalized)
             ->with('success', "A5 v{$finalized->version} finalized. Final Allocation Validity Gate is 100% PASS and ready for Reporting/Export.");
     }

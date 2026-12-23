@@ -14,7 +14,8 @@ final class AllocationA6SummaryPdfReport
     public function __construct(
         private readonly AllocationA6SummaryService $summary,
         private readonly ExaminationContext $context,
-    ) {}
+    ) {
+    }
 
     /** @return array{content:string,filename:string} */
     public function generate(AllocationA5Run $a5, ?string $examName = null, bool $short = false): array
@@ -62,6 +63,7 @@ final class AllocationA6SummaryPdfReport
         ])->render());
 
         $slug = \Illuminate\Support\Str::slug($exam) ?: 'allocation';
+
         return [
             'content' => $mpdf->Output('', Destination::STRING_RETURN),
             'filename' => $slug.($short ? '-allocation-short-summary-' : '-allocation-summary-').$generatedAt->format('Ymd-His').'.pdf',

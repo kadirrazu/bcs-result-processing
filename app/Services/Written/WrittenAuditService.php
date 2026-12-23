@@ -39,6 +39,7 @@ final class WrittenAuditService
             'started_at' => now(), 'completed_at' => now(), 'created_at' => now(),
         ]);
         Log::channel('written')->info('Written processing action recorded.', $context);
+
         return $audit;
     }
 
@@ -52,6 +53,7 @@ final class WrittenAuditService
         ?int $batchId = null,
     ): WrittenProcessingAudit {
         $actor = User::query()->findOrFail($actorId);
+
         return $this->record($action, $actor, $statusBefore, $statusAfter, $reason, summary: $summary, batchId: $batchId);
     }
 }

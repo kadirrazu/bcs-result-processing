@@ -12,7 +12,8 @@ final class ChoiceOptimizationHistoricalInputService
 {
     public function __construct(
         private readonly ChoiceValidationFinalizedDatasetService $choiceValidation,
-    ) {}
+    ) {
+    }
 
     /**
      * Lightweight provenance/readiness information for operator pages.

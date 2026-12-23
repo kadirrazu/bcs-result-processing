@@ -37,7 +37,8 @@ final class ResearchStatisticsService
         private readonly ExaminationContext $context,
         private readonly AllocationA6ReadinessService $allocationReadiness,
         private readonly AllocationResultDispositionService $dispositions,
-    ) {}
+    ) {
+    }
 
 
     /** @return array<string,array{title:string,reports:array<string,string>}> */
@@ -87,9 +88,14 @@ final class ResearchStatisticsService
     public function report(string $key): array
     {
         $catalog = $this->catalog();
-        $category = null; $title = null;
+        $category = null;
+        $title = null;
         foreach ($catalog as $categoryKey => $definition) {
-            if (isset($definition['reports'][$key])) { $category = $categoryKey; $title = $definition['reports'][$key]; break; }
+            if (isset($definition['reports'][$key])) {
+                $category = $categoryKey;
+                $title = $definition['reports'][$key];
+                break;
+            }
         }
         abort_if($category === null, 404);
 
@@ -101,7 +107,7 @@ final class ResearchStatisticsService
         $suffix = substr($key, strlen($category) + 1);
         $ranked = false;
 
-        if (in_array($suffix, ['overall','division','district','age'], true)) {
+        if (in_array($suffix, ['overall', 'division', 'district', 'age'], true)) {
             $data = match ($suffix) {
                 'overall' => $this->overall($category),
                 'division' => $this->dimension($category, 'division_code', $maps['divisions'], 'Unknown / Unmapped Division'),
@@ -114,13 +120,19 @@ final class ResearchStatisticsService
             $data = $this->dimension('recommended', 'university_code', $maps['universities'], 'Unknown / Unmapped Institution');
         } elseif ($key === 'recommended-top-institutions') {
             $all = $this->dimension('recommended', 'university_code', $maps['universities'], 'Unknown / Unmapped Institution');
-            $rows = array_slice($all['rows'], 0, 10); $data = ['rows'=>$rows,'total'=>$this->totalRow($rows),'top10'=>true]; $ranked = true;
+            $rows = array_slice($all['rows'], 0, 10);
+            $data = ['rows'=>$rows, 'total'=>$this->totalRow($rows), 'top10'=>true];
+            $ranked = true;
         } elseif (preg_match('/^recommended-(general|technical|education)-(overall|division|district)$/', $key, $m)) {
-            $group = $this->allocationGroup($m[1], $maps); $data = $group[$m[2]];
-        } else { abort(404); }
+            $group = $this->allocationGroup($m[1], $maps);
+            $data = $group[$m[2]];
+        } else {
+            abort(404);
+        }
 
-        if ($suffix === 'age' && !($data['available'] ?? false)) abort(409, 'Age Calculation Date is not configured for this examination.');
-        return ['key'=>$key,'category'=>$category,'title'=>$title,'data'=>$data,'ranked_top_10'=>$ranked,'age_date'=>$ageDate];
+        if ($suffix === 'age' && ! ($data['available'] ?? false)) abort(409, 'Age Calculation Date is not configured for this examination.');
+
+        return ['key'=>$key, 'category'=>$category, 'title'=>$title, 'data'=>$data, 'ranked_top_10'=>$ranked, 'age_date'=>$ageDate];
     }
 
     /** @return array<string,mixed> */
@@ -190,6 +202,7 @@ final class ResearchStatisticsService
     {
         $rows = $this->genderAggregate($this->query($population));
         $total = $this->totalRow($rows);
+
         return ['rows' => [['label' => 'All Candidates'] + $total], 'total' => $total];
     }
 
@@ -213,7 +226,7 @@ final class ResearchStatisticsService
     private function ageDimension(string $population, ?string $ageDate): array
     {
         if (! $ageDate) {
-            return ['rows' => [], 'total' => ['total'=>0,'genders'=>[]], 'available' => false];
+            return ['rows' => [], 'total' => ['total'=>0, 'genders'=>[]], 'available' => false];
         }
 
         $driver = Registration::query()->getConnection()->getDriverName();
@@ -224,11 +237,11 @@ final class ResearchStatisticsService
 
         $raw = $this->query($population)->selectRaw("{$bucket} AS dimension_code, registrations.sex_code, COUNT(*) AS aggregate")
             ->groupByRaw($bucket.', registrations.sex_code')->get();
-        $order = ['Below 21'=>1,'21-23'=>2,'24-26'=>3,'27-29'=>4,'30 and above'=>5,'Unknown Age'=>6];
+        $order = ['Below 21'=>1, '21-23'=>2, '24-26'=>3, '27-29'=>4, '30 and above'=>5, 'Unknown Age'=>6];
         $rows = $this->pivot($raw, fn ($code) => (string) $code);
-        usort($rows, fn ($a,$b) => ($order[$a['label']] ?? 99) <=> ($order[$b['label']] ?? 99));
+        usort($rows, fn ($a, $b) => ($order[$a['label']] ?? 99) <=> ($order[$b['label']] ?? 99));
 
-        return ['rows'=>$rows,'total'=>$this->totalRow($rows),'available'=>true];
+        return ['rows'=>$rows, 'total'=>$this->totalRow($rows), 'available'=>true];
     }
 
     /** @param array<string,array<int|string,string>> $maps @return array<string,mixed> */
@@ -256,6 +269,7 @@ final class ResearchStatisticsService
     {
         $rows = $this->genderAggregate($query);
         $total = $this->totalRow($rows);
+
         return ['rows'=>[['label'=>'All Candidates'] + $total], 'total'=>$total];
     }
 
@@ -264,9 +278,10 @@ final class ResearchStatisticsService
     {
         $raw = $query->selectRaw("registrations.{$column} AS dimension_code, registrations.sex_code, COUNT(*) AS aggregate")
             ->groupBy("registrations.{$column}", 'registrations.sex_code')->get();
-        $rows = $this->pivot($raw, fn ($code) => $code === null ? $unknown : ($labels[(string)$code] ?? $unknown.' ('.$code.')'));
-        usort($rows, fn($a,$b) => strcasecmp($a['label'],$b['label']));
-        return ['rows'=>$rows,'total'=>$this->totalRow($rows)];
+        $rows = $this->pivot($raw, fn ($code) => $code === null ? $unknown : ($labels[(string) $code] ?? $unknown.' ('.$code.')'));
+        usort($rows, fn ($a, $b) => strcasecmp($a['label'], $b['label']));
+
+        return ['rows'=>$rows, 'total'=>$this->totalRow($rows)];
     }
 
     private function query(string $population): Builder
@@ -275,18 +290,20 @@ final class ResearchStatisticsService
 
         if ($population === 'preliminary') {
             return $query->whereExists(fn ($q) => $q->selectRaw('1')->from('preliminary_results as prstats')
-                ->whereColumn('prstats.registration_id','registrations.id')->where('prstats.result_status', PreliminaryResultStatus::Pass->value));
+                ->whereColumn('prstats.registration_id', 'registrations.id')->where('prstats.result_status', PreliminaryResultStatus::Pass->value));
         }
         if ($population === 'written') {
             return $query->whereExists(fn ($q) => $q->selectRaw('1')->from('written_results as wrstats')
-                ->whereColumn('wrstats.registration_id','registrations.id')->whereNotNull('wrstats.written_qualified_track'));
+                ->whereColumn('wrstats.registration_id', 'registrations.id')->whereNotNull('wrstats.written_qualified_track'));
         }
         if ($population === 'recommended') {
             $a5 = $this->allocationReadiness->requireReady();
             $query->join('allocation_a5_candidate_results as a5stats', 'a5stats.registration_id', '=', 'registrations.id')
                 ->where('a5stats.allocation_a5_run_id', $a5->id)->where('a5stats.overall_status', 'PASS');
+
             return $this->dispositions->applyPublishedOnly($query, $a5, 'registrations.id');
         }
+
         return $query;
     }
 
@@ -297,7 +314,8 @@ final class ResearchStatisticsService
         $genders = $this->genderLabels();
         $counts = [];
         foreach ($raw as $row) $counts[$this->genderLabel($row->dimension_code, $genders)] = (int) $row->aggregate;
-        return [['label'=>'All Candidates','total'=>array_sum($counts),'genders'=>$counts]];
+
+        return [['label'=>'All Candidates', 'total'=>array_sum($counts), 'genders'=>$counts]];
     }
 
     /** @param Collection<int,object> $raw @return array<int,array{label:string,total:int,genders:array<string,int>}> */
@@ -307,56 +325,61 @@ final class ResearchStatisticsService
         $out = [];
         foreach ($raw as $row) {
             $key = (string) ($row->dimension_code ?? '__NULL__');
-            $out[$key] ??= ['label'=>$label($row->dimension_code),'total'=>0,'genders'=>[]];
+            $out[$key] ??= ['label'=>$label($row->dimension_code), 'total'=>0, 'genders'=>[]];
             $gender = $this->genderLabel($row->sex_code, $genderLabels);
             $count = (int) $row->aggregate;
             $out[$key]['genders'][$gender] = ($out[$key]['genders'][$gender] ?? 0) + $count;
             $out[$key]['total'] += $count;
         }
+
         return array_values($out);
     }
 
     /** @param array<int,array<string,mixed>> $rows @return array{total:int,genders:array<string,int>} */
     private function totalRow(array $rows): array
     {
-        $total = 0; $genders = [];
+        $total = 0;
+        $genders = [];
         foreach ($rows as $row) {
             $total += (int) ($row['total'] ?? 0);
             foreach (($row['genders'] ?? []) as $gender=>$count) $genders[$gender] = ($genders[$gender] ?? 0) + (int) $count;
         }
-        return ['total'=>$total,'genders'=>$genders];
+
+        return ['total'=>$total, 'genders'=>$genders];
     }
 
     /** @return array<string,string> */
     private function genderLabels(): array
     {
-        return Gender::query()->orderBy('code')->pluck('name','code')->mapWithKeys(fn($v,$k)=>[(string)$k=>(string)$v])->all();
+        return Gender::query()->orderBy('code')->pluck('name', 'code')->mapWithKeys(fn ($v, $k) =>[(string) $k=>(string) $v])->all();
     }
 
     /** @param array<string,string> $labels */
     private function genderLabel(mixed $code, array $labels): string
     {
         if ($code === null || $code === '') return 'Unknown / Unmapped Gender';
-        return $labels[(string)$code] ?? 'Unknown / Unmapped Gender';
+
+        return $labels[(string) $code] ?? 'Unknown / Unmapped Gender';
     }
 
     /** @return array<string,array<int|string,string>> */
     private function maps(): array
     {
         return [
-            'divisions'=>Division::query()->pluck('name','code')->mapWithKeys(fn($v,$k)=>[(string)$k=>(string)$v])->all(),
-            'districts'=>District::query()->pluck('name','code')->mapWithKeys(fn($v,$k)=>[(string)$k=>(string)$v])->all(),
-            'subjects'=>BachelorSubject::query()->pluck('subject_name','subject_code')->mapWithKeys(fn($v,$k)=>[(string)$k=>(string)$v])->all(),
-            'universities'=>University::query()->pluck('name','code')->mapWithKeys(fn($v,$k)=>[(string)$k=>(string)$v])->all(),
+            'divisions'=>Division::query()->pluck('name', 'code')->mapWithKeys(fn ($v, $k) =>[(string) $k=>(string) $v])->all(),
+            'districts'=>District::query()->pluck('name', 'code')->mapWithKeys(fn ($v, $k) =>[(string) $k=>(string) $v])->all(),
+            'subjects'=>BachelorSubject::query()->pluck('subject_name', 'subject_code')->mapWithKeys(fn ($v, $k) =>[(string) $k=>(string) $v])->all(),
+            'universities'=>University::query()->pluck('name', 'code')->mapWithKeys(fn ($v, $k) =>[(string) $k=>(string) $v])->all(),
         ];
     }
 
     /** @return list<int> */
     private function educationEffectiveCodes(): array
     {
-        $parents = CadreMaster::query()->whereIn('cadre_code', self::EDUCATION_PARENT_CADRES)->get(['id','cadre_code']);
-        $codes = $parents->pluck('cadre_code')->map(fn($v)=>(int)$v)->all();
-        $subCodes = CadreSubMaster::query()->whereIn('parent_cadre_id', $parents->pluck('id'))->pluck('sub_cadre_code')->map(fn($v)=>(int)$v)->all();
+        $parents = CadreMaster::query()->whereIn('cadre_code', self::EDUCATION_PARENT_CADRES)->get(['id', 'cadre_code']);
+        $codes = $parents->pluck('cadre_code')->map(fn ($v) =>(int) $v)->all();
+        $subCodes = CadreSubMaster::query()->whereIn('parent_cadre_id', $parents->pluck('id'))->pluck('sub_cadre_code')->map(fn ($v) =>(int) $v)->all();
+
         return array_values(array_unique(array_merge($codes, $subCodes)));
     }
 }

@@ -10,7 +10,9 @@ use Symfony\Component\HttpFoundation\Response;
 /** Blocks unsafe processing mutations while an examination is administratively completed. */
 final class EnsureExaminationProcessingOpen
 {
-    public function __construct(private readonly ExaminationContext $context) {}
+    public function __construct(private readonly ExaminationContext $context)
+    {
+    }
 
     public function handle(Request $request, Closure $next): Response
     {

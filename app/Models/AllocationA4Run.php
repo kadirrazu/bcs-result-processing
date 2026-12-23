@@ -29,9 +29,24 @@ final class AllocationA4Run extends ExaminationModel
         ];
     }
 
-    public function phase1Run(): BelongsTo { return $this->belongsTo(AllocationRun::class, 'phase1_run_id'); }
-    public function inputFreeze(): BelongsTo { return $this->belongsTo(AllocationInputFreeze::class, 'input_freeze_id'); }
-    public function results(): HasMany { return $this->hasMany(AllocationA4Result::class, 'allocation_a4_run_id'); }
-    public function seatLedgers(): HasMany { return $this->hasMany(AllocationA4SeatLedger::class, 'allocation_a4_run_id'); }
-    public function movements(): HasMany { return $this->hasMany(AllocationA4MovementEvent::class, 'allocation_a4_run_id'); }
+    public function phase1Run(): BelongsTo
+    {
+        return $this->belongsTo(AllocationRun::class, 'phase1_run_id');
+    }
+    public function inputFreeze(): BelongsTo
+    {
+        return $this->belongsTo(AllocationInputFreeze::class, 'input_freeze_id');
+    }
+    public function results(): HasMany
+    {
+        return $this->hasMany(AllocationA4Result::class, 'allocation_a4_run_id');
+    }
+    public function seatLedgers(): HasMany
+    {
+        return $this->hasMany(AllocationA4SeatLedger::class, 'allocation_a4_run_id');
+    }
+    public function movements(): HasMany
+    {
+        return $this->hasMany(AllocationA4MovementEvent::class, 'allocation_a4_run_id');
+    }
 }

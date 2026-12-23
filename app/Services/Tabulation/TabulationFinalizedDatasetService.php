@@ -8,7 +8,9 @@ use Illuminate\Validation\ValidationException;
 
 final class TabulationFinalizedDatasetService
 {
-    public function __construct(private readonly TabulationDatasetHasher $hasher) {}
+    public function __construct(private readonly TabulationDatasetHasher $hasher)
+    {
+    }
 
     public function verifiedFinalizationRun(): TabulationFinalizationRun
     {

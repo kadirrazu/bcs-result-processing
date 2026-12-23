@@ -13,7 +13,9 @@ use Throwable;
 /** Freezes the current, reviewed Written result snapshot without recalculating marks. */
 final class WrittenFinalizationService
 {
-    public function __construct(private readonly WrittenAuditService $audit) {}
+    public function __construct(private readonly WrittenAuditService $audit)
+    {
+    }
 
     public function finalize(int $runId, int $actorId, string $reason): WrittenProcessingRun
     {

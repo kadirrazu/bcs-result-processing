@@ -10,7 +10,10 @@
     $hasGeneratedMerit = (bool) $latestRun;
     $meritGenerateLabel = $hasGeneratedMerit ? 'Regenerate Merit' : 'Generate Merit';
 @endphp
-<div class="d-flex gap-2 mb-3">
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if(auth()->user()->isAdmin())
+        <a class="btn btn-outline-secondary" href="{{ route('merit.settings') }}">Merit Settings</a>
+    @endif
     @if($readiness['ready'])
         @if($meritGenerationInProgress)
             <button class="btn btn-primary" type="button" disabled>Merit Generation in Progress</button>
