@@ -916,7 +916,7 @@ final class ChoiceOptimizationController extends Controller
         ]);
 
         $staleness->markIfProduced(
-            'Historical Previous BCS source selection changed. Re-process Historical Choice Optimization.',
+            ChoiceOptimizationHistoricalStalenessService::SOURCE_SELECTION_CHANGED,
             $actorId,
             [
                 'dependency' => 'previous_bcs',

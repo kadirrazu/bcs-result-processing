@@ -49,7 +49,7 @@
                 data-outcome="{{ $row['allocation_outcome'] }}"
             @endif
         >
-            <td class="avr-center avr-sl-col">{{ $loop->iteration }}</td>
+            <td class="avr-center avr-sl-col">{{ ($rowOffset ?? 0) + $loop->iteration }}</td>
             @if($booklet)
                 <td class="avr-candidate-cell">
                     <div><span class="avr-candidate-label">Reg:</span> <strong>{{ $coded ? '****' : ($row['candidate_reg'] ?: '—') }}</strong></div>

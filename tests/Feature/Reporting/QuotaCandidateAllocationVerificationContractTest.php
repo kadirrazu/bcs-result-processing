@@ -22,11 +22,11 @@ final class QuotaCandidateAllocationVerificationContractTest extends TestCase
         self::assertStringContainsString("has_phc_quota', 1", $service);
         self::assertStringContainsString("where('input_freeze_id', (int) \$a4Run->input_freeze_id)", $service);
         self::assertStringContainsString("'registrations.id'", $service);
-        self::assertStringContainsString("'allocated_mq'", $service);
-        self::assertStringContainsString("'allocated_cff'", $service);
-        self::assertStringContainsString("'allocated_em'", $service);
-        self::assertStringContainsString("'allocated_phc'", $service);
-        self::assertStringContainsString("'not_allocated'", $service);
+        self::assertStringContainsString("'allocated_mq'", $summary);
+        self::assertStringContainsString("'allocated_cff'", $summary);
+        self::assertStringContainsString("'allocated_em'", $summary);
+        self::assertStringContainsString("'allocated_phc'", $summary);
+        self::assertStringContainsString("'not_allocated'", $summary);
 
         self::assertStringContainsString("'quota']", $controller);
         self::assertStringContainsString("'quota']", $routes);

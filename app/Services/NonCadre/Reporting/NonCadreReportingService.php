@@ -7,6 +7,9 @@ use App\Services\NonCadre\Allocation\NonCadreAllocationService;
 use App\Services\NonCadre\Merit\NonCadreMeritService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator as Page;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,7 +30,7 @@ final class NonCadreReportingService
         if (! filled($run->result_hash)) {
             return ['ready' => false, 'reason' => 'The finalized NC4 run has no result integrity hash.', 'run' => $run];
         }
-        $hash = $this->resultHash((int) $run->id);
+        $hash = $this->allocation->resultHash((int) $run->id);
         if (! hash_equals((string) $run->result_hash, $hash)) {
             return ['ready' => false, 'reason' => 'NC4 finalized result evidence changed. Reporting is blocked until Allocation is revalidated/finalized.', 'run' => $run];
         }
@@ -48,10 +51,19 @@ final class NonCadreReportingService
         return $gate['run'];
     }
 
-    public function commonMerit(bool $identity, int $perPage = 100): LengthAwarePaginator
+    public function commonMerit(bool $identity, int $perPage = 50, ?object $run = null): LengthAwarePaginator
     {
-        $run = $this->requireReady();
+        return $this->commonMeritQuery($run ?? $this->requireReady(), $identity)
+            ->paginate($perPage)->withQueryString();
+    }
 
+    public function commonMeritRows(object $run, bool $identity): LazyCollection
+    {
+        return $this->commonMeritQuery($run, $identity)->lazy(100);
+    }
+
+    private function commonMeritQuery(object $run, bool $identity): Builder
+    {
         return DB::connection('exam')->table('non_cadre_allocation_input_candidates as i')
             ->leftJoin('non_cadre_allocation_results as a', function ($j) use ($run) {
                 $j->on('a.registration_id', '=', 'i.registration_id')->where('a.allocation_run_id', '=', $run->id);
@@ -61,12 +73,12 @@ final class NonCadreReportingService
             ->where('i.allocation_run_id', $run->id)
             ->select(['i.registration_id', 'i.reg', 'i.common_merit_position', 'i.has_cff', 'i.has_em', 'i.has_phc', 'i.allocation_ready_choices', 'i.historical_excluded', 'i.historical_exclusion_reason', 'a.post_code', 'a.choice_position', 'a.allocation_basis', 'a.decision_status', 'a.decision_reason', 'p.post_title',
                 ...($identity ? ['r.user_id', 'r.name', 'r.birth_date'] : [])])
-            ->orderBy('i.common_merit_position')->orderBy('i.registration_id')->paginate($perPage)->withQueryString();
+            ->orderBy('i.common_merit_position')->orderBy('i.registration_id');
     }
 
-    public function posts(): Collection
+    public function posts(?object $run = null): Collection
     {
-        $run = $this->requireReady();
+        $run ??= $this->requireReady();
         $allocated = DB::connection('exam')->table('non_cadre_allocation_results')
             ->selectRaw('post_code, COUNT(*) as allocated_post')
             ->where('allocation_run_id', $run->id)
@@ -85,7 +97,7 @@ final class NonCadreReportingService
             ->get();
     }
 
-    public function postReport(string $postCode, bool $identity, int $perPage = 100): array
+    public function postReport(string $postCode, bool $identity, int $perPage = 50): array
     {
         $run = $this->requireReady();
         $post = DB::connection('exam')->table('non_cadre_circular_posts')->where('circular_version_id', $run->circular_version_id)->where('post_code', $postCode)->where('status', 'ACTIVE')->first();
@@ -112,7 +124,7 @@ final class NonCadreReportingService
         return compact('run', 'post', 'rows');
     }
 
-    public function postAllocatedReport(string $postCode, bool $identity, int $perPage = 100): array
+    public function postAllocatedReport(string $postCode, bool $identity, int $perPage = 50): array
     {
         $run = $this->requireReady();
         $post = DB::connection('exam')->table('non_cadre_circular_posts')->where('circular_version_id', $run->circular_version_id)->where('post_code', $postCode)->where('status', 'ACTIVE')->first();
@@ -138,24 +150,8 @@ final class NonCadreReportingService
         return compact('run', 'post', 'rows');
     }
 
-    public function commonMeritAll(bool $identity): Collection
+    public function postReportRows(object $run, string $postCode, bool $identity, bool $allocatedOnly): array
     {
-        $run = $this->requireReady();
-
-        return DB::connection('exam')->table('non_cadre_allocation_input_candidates as i')
-            ->leftJoin('non_cadre_allocation_results as a', function ($j) use ($run) {
-                $j->on('a.registration_id', '=', 'i.registration_id')->where('a.allocation_run_id', '=', $run->id);
-            })
-            ->leftJoin('registrations as r', 'r.id', '=', 'i.registration_id')
-            ->leftJoin('non_cadre_circular_posts as p', 'p.id', '=', 'a.circular_post_id')
-            ->where('i.allocation_run_id', $run->id)
-            ->select(['i.registration_id', 'i.reg', 'i.common_merit_position', 'i.has_cff', 'i.has_em', 'i.has_phc', 'i.allocation_ready_choices', 'i.historical_excluded', 'i.historical_exclusion_reason', 'a.post_code', 'a.choice_position', 'a.allocation_basis', 'a.decision_status', 'a.decision_reason', 'p.post_title', ...($identity ? ['r.name', 'r.birth_date'] : [])])
-            ->orderBy('i.common_merit_position')->orderBy('i.registration_id')->get();
-    }
-
-    public function postReportAll(string $postCode, bool $identity, bool $allocatedOnly = false): array
-    {
-        $run = $this->requireReady();
         $post = DB::connection('exam')->table('non_cadre_circular_posts')->where('circular_version_id', $run->circular_version_id)->where('post_code', $postCode)->where('status', 'ACTIVE')->first();
         abort_if(! $post, 404);
         $q = DB::connection('exam')->table('non_cadre_allocation_input_candidates as i')
@@ -170,8 +166,8 @@ final class NonCadreReportingService
             $q->whereJsonContains('i.allocation_ready_choices', $postCode);
         }
         $rows = $q->select(['i.registration_id', 'i.reg', 'i.common_merit_position', 'i.has_cff', 'i.has_em', 'i.has_phc', 'i.allocation_ready_choices', 'i.historical_excluded', 'i.historical_exclusion_reason', 'a.post_code as allocated_post_code', 'a.choice_position as allocated_choice_position', 'a.allocation_basis', 'a.decision_status', ...($identity ? ['r.name', 'r.birth_date'] : [])])
-            ->orderBy('i.common_merit_position')->orderBy('i.registration_id')->get();
-        $rows->transform(function ($row) use ($postCode) {
+            ->orderBy('i.common_merit_position')->orderBy('i.registration_id')->lazy(100);
+        $rows = $rows->map(function ($row) use ($postCode) {
             $choices = json_decode((string) $row->allocation_ready_choices, true) ?: [];
             $pos = array_search($postCode, $choices, true);
             $row->report_choice_position = $pos === false ? null : $pos + 1;
@@ -184,7 +180,7 @@ final class NonCadreReportingService
     }
 
     /** @return array{run:object,results:\Illuminate\Contracts\Pagination\LengthAwarePaginator,totalCandidates:int} */
-    public function candidateSearch(string $search = '', int $perPage = 100): array
+    public function candidateSearch(string $search = '', int $perPage = 50): array
     {
         $run = $this->requireReady();
         $base = DB::connection('exam')->table('non_cadre_allocation_input_candidates as i')
@@ -288,30 +284,77 @@ final class NonCadreReportingService
         return compact('run', 'input', 'choice', 'allocation', 'merit', 'ncMerit', 'tabulation', 'adjustments', 'posts');
     }
 
-    public function serialMeritReport(): array
+    public function serialMeritReport(bool $interactive = false, ?object $run = null): array
     {
-        $run = $this->requireReady();
-        $posts = $this->posts()->keyBy(fn($p) => (string) $p->post_code);
-        $alloc = DB::connection('exam')->table('non_cadre_allocation_results as a')
-            ->join('non_cadre_allocation_input_candidates as i', function ($j) {
-                $j->on('i.registration_id', '=', 'a.registration_id')->on('i.allocation_run_id', '=', 'a.allocation_run_id');
-            })
-            ->where('a.allocation_run_id', $run->id)->whereNotNull('a.post_code')
-            ->select('a.post_code', 'a.allocation_basis', 'i.common_merit_position', 'i.registration_id')
-            ->orderBy('i.common_merit_position')->orderBy('i.registration_id')->get()->groupBy('post_code');
-        $rowsPerGroup = 25;
-        $sections = $posts->map(function ($post) use ($alloc, $rowsPerGroup) {
-            $candidateRows = collect($alloc->get((string) $post->post_code, collect()))->values()->map(fn($r, $i) => ['serial' => $i + 1, 'merit_position' => (int) $r->common_merit_position, 'allocation_basis' => strtoupper((string) ($r->allocation_basis ?: '—'))]);
-            $pages = $candidateRows->chunk($rowsPerGroup * 3)->map(fn($pageRows) => ['groups' => collect([0, 1, 2])->map(fn($i) => collect($pageRows->chunk($rowsPerGroup)->values()->get($i, collect()))->values())->values()])->values();
-            if ($pages->isEmpty()) {
-                $pages = collect([['groups' => collect([collect(), collect(), collect()])]]);
+        $run ??= $this->requireReady();
+        $posts = $this->posts($run)->filter(fn ($post) => (int) $post->allocated_post > 0);
+        $rowsPerGroup = $interactive ? 17 : 25;
+        $pageSize = $interactive ? 50 : 75;
+        $sections = $this->serialMeritSections($run, $posts, $rowsPerGroup);
+        $data = [];
+        if ($interactive) {
+            $page = Page::resolveCurrentPage();
+            $remaining = $page - 1;
+            $totalPages = $posts->sum(fn ($post) => (int) ceil($post->allocated_post / $pageSize));
+            $sections = [];
+            foreach ($posts as $post) {
+                $pages = (int) ceil($post->allocated_post / $pageSize);
+                if ($remaining < $pages) {
+                    $rows = $this->serialMeritRows($run, $post)->forPage($remaining + 1, $pageSize)->get();
+                    $sections[] = $this->serialMeritSection($post, $rows, $rowsPerGroup, $remaining * $pageSize);
+                    break;
+                }
+                $remaining -= $pages;
             }
-
-            return ['post_code' => (string) $post->post_code, 'heading' => (string) $post->post_code.' - '.(string) $post->post_title.' - '.(string) ($post->entity ?: '—').' - '.(string) ($post->ministry ?: '—'), 'total_post' => (int) $post->post_count, 'total_allocated' => $candidateRows->count(), 'pages' => $pages];
-        })->filter(fn($section) => $section['total_allocated'] > 0)->values();
+            $data['pagination'] = new Page($sections, $totalPages, 1, $page, [
+                'path' => Page::resolveCurrentPath(),
+            ]);
+        }
         $meritLabel = NonCadreMeritService::allocationLabel($run);
 
-        return ['meritLabel' => $meritLabel, 'title' => 'Post-wise Serial, '.$meritLabel.' & Allocation Basis Verification Report', 'rows_per_group' => $rowsPerGroup, 'sections' => $sections, 'run' => $run];
+        return [...$data, 'meritLabel' => $meritLabel, 'title' => 'Post-wise Serial, '.$meritLabel.' & Allocation Basis Verification Report',
+            'rows_per_group' => $rowsPerGroup, 'sections' => $interactive ? collect($sections) : $sections, 'run' => $run];
+    }
+
+    private function serialMeritSections(object $run, Collection $posts, int $rowsPerGroup): LazyCollection
+    {
+        return LazyCollection::make(function () use ($run, $posts, $rowsPerGroup) {
+            foreach ($posts as $post) {
+                $offset = 0;
+                foreach ($this->serialMeritRows($run, $post)->lazy($rowsPerGroup * 3)->chunk($rowsPerGroup * 3) as $rows) {
+                    yield $this->serialMeritSection($post, $rows->collect(), $rowsPerGroup, $offset);
+                    $offset += $rows->count();
+                }
+            }
+        });
+    }
+
+    private function serialMeritRows(object $run, object $post): Builder
+    {
+        return DB::connection('exam')->table('non_cadre_allocation_results as a')
+            ->join('non_cadre_allocation_input_candidates as i', function ($join): void {
+                $join->on('i.registration_id', '=', 'a.registration_id')->on('i.allocation_run_id', '=', 'a.allocation_run_id');
+            })
+            ->where('a.allocation_run_id', $run->id)->where('a.post_code', $post->post_code)
+            ->select('a.allocation_basis', 'i.common_merit_position')
+            ->orderBy('i.common_merit_position')->orderBy('i.registration_id');
+    }
+
+    private function serialMeritSection(object $post, Collection $rows, int $rowsPerGroup, int $offset): array
+    {
+        $groups = $rows->values()->map(fn ($row, $index) => [
+            'serial' => $offset + $index + 1,
+            'merit_position' => (int) $row->common_merit_position,
+            'allocation_basis' => strtoupper((string) ($row->allocation_basis ?: '—')),
+        ])->chunk($rowsPerGroup)->values()->map(fn ($group) => $group->values());
+
+        return [
+            'post_code' => (string) $post->post_code,
+            'heading' => $post->post_code.' - '.$post->post_title.' - '.($post->entity ?: '—').' - '.($post->ministry ?: '—'),
+            'total_post' => (int) $post->post_count,
+            'total_allocated' => (int) $post->allocated_post,
+            'pages' => collect([['groups' => $groups]]),
+        ];
     }
 
     public function txtContent(object $run, int $perLine, string $title, string $examName): string
@@ -351,10 +394,4 @@ final class NonCadreReportingService
         return $repl;
     }
 
-    private function resultHash(int $runId): string
-    {
-        $rows = DB::connection('exam')->table('non_cadre_allocation_results')->where('allocation_run_id', $runId)->orderBy('common_merit_position')->get()->map(fn($r) => [$r->registration_id, $r->post_code, $r->choice_position, $r->allocation_basis])->all();
-
-        return hash('sha256', json_encode($rows));
-    }
 }

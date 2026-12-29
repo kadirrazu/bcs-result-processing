@@ -54,10 +54,25 @@
         </div>
         <div class="card-footer">
             <div class="d-flex gap-2 flex-wrap">
-                @if(!in_array($run->status,['queued','processing'],true) && $run->phase==='INPUT_FREEZE' && ($run->queue_stage ?? null)!=='INPUT_FREEZE')<form method="post" action="{{ route('non-cadre.allocation.phase1',$run->id) }}">@csrf<button class="btn btn-primary">Run NC4.2 — Phase-1</button></form>@endif
-                @if(!in_array($run->status,['queued','processing'],true) && $run->phase==='PHASE1')<form method="post" action="{{ route('non-cadre.allocation.phase2',$run->id) }}">@csrf<button class="btn btn-primary">Run NC4.3 — Shifting + NM</button></form>@endif
-                @if(!in_array($run->status,['queued','processing'],true) && $run->phase==='PHASE2')<form method="post" action="{{ route('non-cadre.allocation.validate',$run->id) }}">@csrf<button class="btn btn-primary">Run NC4.4 — Allocation Validation</button></form>@endif
-                @if($run->phase==='VALIDATION' && $run->status==='validated')<form method="post" action="{{ route('non-cadre.allocation.finalize',$run->id) }}">@csrf<button class="btn btn-success">Finalize NC4 Allocation</button></form>@endif
+                @php($stageLabels = ['INPUT_FREEZE' => 'NC4.1 — Input Freeze', 'PHASE1' => 'NC4.2 — Phase-1', 'PHASE2' => 'NC4.3 — Shifting + NM', 'VALIDATION' => 'NC4.4 — Allocation Validation', 'RECOMPUTE' => 'Special Requirement Recalculation'])
+                @if($retryStage)
+                    <form method="post" action="{{ route('non-cadre.allocation.retry', $run->id) }}">
+                        @csrf
+                        <input type="hidden" name="stage" value="{{ $retryStage }}">
+                        <button class="btn btn-primary">Retry {{ $stageLabels[$retryStage] }}</button>
+                    </form>
+                @elseif($nextStage)
+                    @php($stageRoutes = ['PHASE1' => 'non-cadre.allocation.phase1', 'PHASE2' => 'non-cadre.allocation.phase2', 'VALIDATION' => 'non-cadre.allocation.validate'])
+                    <form method="post" action="{{ route($stageRoutes[$nextStage], $run->id) }}">
+                        @csrf
+                        <button class="btn btn-primary">Run {{ $stageLabels[$nextStage] }}</button>
+                    </form>
+                @elseif(!$run->is_stale && $run->phase === 'VALIDATION' && $run->status === 'validated')
+                    <form method="post" action="{{ route('non-cadre.allocation.finalize', $run->id) }}">
+                        @csrf
+                        <button class="btn btn-success">Finalize NC4 Allocation</button>
+                    </form>
+                @endif
             </div>
         </div>
     </div>
@@ -81,7 +96,7 @@
                             <td style="min-width:220px">{{ $rv->special_requirement_note }}</td>
                             <td class="text-center"><span class="badge {{ $rv->decision==='APPROVED'?'bg-green-lt':($rv->decision==='REJECTED'?'bg-red-lt':'bg-yellow-lt') }}">{{ $rv->decision }}</span></td>
                             <td style="min-width:360px">
-                                @if($rv->decision==='PENDING')
+                                @if($rv->decision==='PENDING' && !$run->is_stale && $run->status==='special_review')
                                     <form method="post" action="{{ route('non-cadre.allocation.review',[$run->id,$rv->id]) }}" class="row g-2">@csrf
                                         <div class="col-md-4"><select name="decision" class="form-select form-select-sm" required><option value="APPROVED">Approve</option><option value="REJECTED">Reject</option></select></div>
                                         <div class="col-md-8"><input name="reason" class="form-control form-control-sm" placeholder="Mandatory reason" required></div>

@@ -25,13 +25,13 @@ final class CadreSerialMeritVerificationContractTest extends TestCase
         self::assertStringContainsString('general_merit_position', $service);
         self::assertStringContainsString('technical_merit_position', $service);
         self::assertStringContainsString('allocation_basis', $service);
-        self::assertStringContainsString('$rowsPerGroup = 25', $service);
-        self::assertStringContainsString('->chunk($rowsPerGroup * 3)', $service);
-        self::assertStringContainsString("\$row['serial'] = \$index + 1", $service);
-        self::assertStringContainsString("'fallback_merit_position'", $service);
-        self::assertStringContainsString("'total_allocated'] > 0", $service);
-        self::assertStringContainsString("'total_post' => (int) \$capacity->sanctioned_posts", $service);
-        self::assertStringContainsString("'total_allocated' => \$candidateRows->count()", $service);
+        self::assertStringContainsString('$rowsPerGroup = $interactive ? 17 : 25', $service);
+        self::assertStringContainsString('$pageSize = $interactive ? 50 : 75', $service);
+        self::assertStringContainsString("'serial' => \$offset + \$index + 1", $service);
+        self::assertStringContainsString('CASE WHEN allocation_a4_results.merit_position IS NULL THEN 1 ELSE 0 END', $service);
+        self::assertStringContainsString('->filter(', $service);
+        self::assertStringContainsString("'total_post' => (int) \$cadre['capacity']->sanctioned_posts", $service);
+        self::assertStringContainsString("'total_allocated' => \$count", $service);
 
         self::assertStringContainsString('Cadre-wise Serial, Merit &amp; Allocation Basis Report', $index);
         self::assertStringContainsString('cadreSerialMerit', $controller);

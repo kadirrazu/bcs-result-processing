@@ -22,24 +22,25 @@
 </div>
 </div>
 
-<div class="card-body border-bottom">
-<div class="row g-2">
-<div class="col-md-6">
-<label class="form-label">Search by Cadre Code or Abbreviation</label>
-<input id="cadre-search" type="search" class="form-control" placeholder="{{ $searchPlaceholder }}">
-</div>
-<div class="col-md-6">
-<label class="form-label">Filter Cadre</label>
-<select id="cadre-filter" class="form-select">
-<option value="">{{ $filterLabel }}</option>
-@foreach($cadres as $cadre)
-<option value="{{ $cadre['code'] }}|{{ strtoupper($cadre['abbr']) }}">{{ $cadre['code'] }} - {{ $cadre['abbr'] }}</option>
-@endforeach
-</select>
-</div>
-</div>
-<div id="cadre-filter-status" class="small text-secondary mt-2"></div>
-</div>
+<form class="card-body border-bottom row g-2 align-items-end" method="get">
+    <div class="col-sm">
+        <label class="form-label" for="cadre-search">Search by Cadre Code or Abbreviation</label>
+        <input id="cadre-search" type="search" class="form-control" name="cadre_search" value="{{ request('cadre_search') }}" placeholder="{{ $searchPlaceholder }}">
+    </div>
+    <div class="col-sm">
+        <label class="form-label" for="cadre-filter">Filter Cadre</label>
+        <select id="cadre-filter" class="form-select" name="cadre">
+            <option value="">{{ $filterLabel }}</option>
+            @foreach($cadreOptions as $cadre)
+                <option value="{{ $cadre['code'] }}" @selected((string) request('cadre') === (string) $cadre['code'])>{{ $cadre['code'] }} - {{ $cadre['abbr'] }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-auto btn-list">
+        <button class="btn btn-primary">Filter</button>
+        <a href="{{ url()->current() }}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+</form>
 
 <div class="table-responsive">
 <table class="table table-vcenter mb-0">
@@ -70,42 +71,10 @@
 @empty
 <tr><td colspan="3" class="text-center text-secondary py-4">{{ $emptyMessage }}</td></tr>
 @endforelse
-<tr id="cadre-no-match" class="d-none"><td colspan="3" class="text-center text-secondary py-4">No cadre matches the current search/filter.</td></tr>
 </tbody>
 </table>
 </div>
+@include('components.report-pagination', ['paginator' => $cadres])
 </div>
 
-<script>
-(()=>{
-    const search=document.getElementById('cadre-search');
-    const filter=document.getElementById('cadre-filter');
-    const status=document.getElementById('cadre-filter-status');
-    const rows=[...document.querySelectorAll('.cadre-report-row')];
-    const none=document.getElementById('cadre-no-match');
-    if(!search||!filter)return;
-
-    const apply=()=>{
-        const q=search.value.trim().toUpperCase();
-        const selected=filter.value;
-        let visible=0;
-
-        rows.forEach(row=>{
-            const code=String(row.dataset.code||'');
-            const abbr=String(row.dataset.abbr||'').toUpperCase();
-            const show=(q===''||code.includes(q)||abbr.includes(q))
-                &&(selected===''||(code+'|'+abbr)===selected);
-            row.classList.toggle('d-none',!show);
-            if(show)visible++;
-        });
-
-        if(none)none.classList.toggle('d-none',visible!==0);
-        if(status)status.textContent=visible.toLocaleString()+' cadre(s) shown';
-    };
-
-    search.addEventListener('input',apply);
-    filter.addEventListener('change',apply);
-    apply();
-})();
-</script>
 @endsection

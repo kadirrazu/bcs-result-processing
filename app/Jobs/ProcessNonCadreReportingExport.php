@@ -53,10 +53,11 @@ final class ProcessNonCadreReportingExport implements ShouldQueue
                 $name='non-cadre-final-allocation-'.now()->format('Ymd-His').'.txt';
                 $mime='text/plain; charset=UTF-8';
             } elseif($x->export_type==='PDF') {
-                $generated=$pdf->generate($reports, (string) $x->scope, (string) ($p['mode']??'verification'), isset($p['post_code']) ? (string) $p['post_code'] : null, (string) $exam->name);
-                $path=$files->outputPath('non-cadre-reporting', $x->id, 'pdf');
-                File::put($path, $generated['content']);
-                $name=$generated['filename'];
+                $path = $files->outputPath('non-cadre-reporting', $x->id, 'pdf');
+                $name = $pdf->generate(
+                    $reports, (string) $x->scope, (string) ($p['mode'] ?? 'verification'),
+                    isset($p['post_code']) ? (string) $p['post_code'] : null, (string) $exam->name, $path, $source,
+                );
                 $mime='application/pdf';
             } elseif($x->export_type==='DOCX') {
                 $template=(string) ($p['template_path']??'');

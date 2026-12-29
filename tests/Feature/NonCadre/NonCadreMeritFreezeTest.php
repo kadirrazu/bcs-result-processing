@@ -29,6 +29,7 @@ final class NonCadreMeritFreezeTest extends TestCase
         });
         $schema->create('non_cadre_allocation_runs', fn (Blueprint $table) => $table->id());
         (require database_path('examination-migrations/2026_12_23_220000_create_merit_ranking_settings.php'))->up();
+        (require database_path('examination-migrations/2026_12_29_220000_add_nc_merit_exclusion_reason.php'))->up();
         $schema->create('tabulation_results', function (Blueprint $table): void {
             $table->id();
             $table->unsignedInteger('processing_run_id');
@@ -64,12 +65,15 @@ final class NonCadreMeritFreezeTest extends TestCase
 
         $service = app(NonCadreMeritService::class);
         $positions = $exam->transaction(fn () => $service->materialize(
-            1, (int) $merit->id, config('non-cadre.merit'), collect([1 => true]), collect([2 => ['previous_bcs']]),
+            1, (int) $merit->id, config('non-cadre.merit'), collect([1 => true]), collect([2 => [['source' => 'previous_bcs_repository', 'previous_bcs_number' => 44, 'cadre' => 'MEDI']]]),
         ));
 
         self::assertSame([2 => 1, 3 => 2, 4 => 3], $positions);
         $rows = $exam->table('non_cadre_merit_ranks')->where('allocation_run_id', 1)->orderBy('position')->get();
         self::assertTrue((bool) $rows[0]->historical_excluded);
+        self::assertStringContainsString('44th BCS', $rows[0]->historical_exclusion_reason);
+        self::assertStringContainsString('MEDI', $rows[0]->historical_exclusion_reason);
+        self::assertNull($rows[1]->historical_exclusion_reason);
         self::assertNull($rows[0]->tie_group);
         self::assertSame(1, (int) $rows[1]->tie_group);
         self::assertSame($rows[1]->tie_group, $rows[2]->tie_group);

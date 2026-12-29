@@ -11,7 +11,7 @@
 @endsection
 @section('content')
     @php($categories = ['included' => 'Included only', 'not_included' => 'Not Included only', 'both' => 'Both'])
-    <p class="text-secondary">Finalized run v{{ $run->version }} · {{ number_format($allocatedCount) }} allocated · Current source inclusion and confirmed match status</p>
+    <p class="text-secondary">Finalized run v{{ $run->version }} · {{ number_format($allocatedCount) }} allocated · {{ $frozenNcSources ? 'NC4 source selection at Input Freeze' : 'Current Cadre source selection' }} · Current confirmed matches</p>
     @if($unpulledCount)
         <div class="alert alert-warning">{{ $unpulledCount }} historical sources have no current pull. Their matches could not be checked.</div>
     @endif

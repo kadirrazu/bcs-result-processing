@@ -11,6 +11,7 @@ use App\Models\Registration;
 use App\Services\Merit\MeritFinalizedDatasetService;
 use App\Services\NonCadre\NonCadreReadinessService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -268,42 +269,211 @@ final class NonCadreChoiceService
         });
     }
 
-    public function toggleChoice(int $itemId, string $postCode, string $action, string $reason, ?int $actorId):void
+    public function toggleChoice(int $itemId, string $postCode, string $action, string $reason, ?int $actorId): void
     {
-        if(! in_array($action, ['exclude', 'restore'], true))abort(422);
-        if(trim($reason)==='')throw ValidationException::withMessages(['reason'=>'A mandatory operator reason is required.']);
-        DB::connection('exam')->transaction(function () use ($itemId, $postCode, $action, $reason, $actorId) {
-            $item=DB::connection('exam')->table('non_cadre_choice_items')->lockForUpdate()->find($itemId);
-            if(! $item)abort(404);
-            if($item->validation_status!=='valid')throw ValidationException::withMessages(['choice'=>'Only valid candidate rows can be manually adjusted.']);
-            $import=DB::connection('exam')->table('non_cadre_choice_imports')->find($item->choice_import_id);
-            if(! $import||$import->status!=='finalized'||$import->is_stale)throw ValidationException::withMessages(['choice'=>'Manual adjustment is allowed only on the current finalized NC3 dataset.']);
-            $validated=$this->jsonList($item->validated_choices);
-            if(! in_array($postCode, $validated, true))throw ValidationException::withMessages(['choice'=>'Only a validated existing choice may be excluded/restored.']);
-            $before=$this->jsonList($item->effective_choices);
-            $after=$before;
-            if($action==='exclude')$after=array_values(array_filter($before, fn ($c) =>$c!==$postCode));
-            else {
-                $after=array_values(array_filter($validated, fn ($c) =>in_array($c, $before, true)||$c===$postCode));
-            }$after=array_values(array_filter($validated, fn ($c) =>in_array($c, $after, true)));
-            if($after===$before)return;
-            DB::connection('exam')->table('non_cadre_choice_adjustments')->insert(['choice_item_id'=>$itemId, 'before_choices'=>json_encode($before), 'after_choices'=>json_encode($after), 'reason'=>trim($reason), 'actor_id'=>$actorId, 'created_at'=>now()]);
-            DB::connection('exam')->table('non_cadre_choice_items')->where('id', $itemId)->update(['effective_choices'=>json_encode($after), 'updated_at'=>now()]);
-            $hash=$this->hashItems((int) $import->id);
-            DB::connection('exam')->table('non_cadre_choice_imports')->where('id', $import->id)->update(['dataset_hash'=>$hash, 'updated_at'=>now()]);
-            $stale='NC3 effective choice was manually adjusted. Re-run NC4 Allocation.';
-            DB::connection('exam')->table('non_cadre_allocation_runs')->where('is_stale', false)->update(['is_stale'=>true, 'stale_reason'=>$stale, 'staled_at'=>now(), 'updated_at'=>now()]);
-            DB::connection('exam')->table('non_cadre_processing_states')->where('id', 1)->update(['allocation_status'=>'stale', 'reporting_status'=>'stale', 'updated_at'=>now()]);
-            $this->audit(strtoupper($action), $itemId, ['choices'=>$before], ['choices'=>$after, 'post_code'=>$postCode, 'reason'=>trim($reason)], $actorId);
+        abort_unless(in_array($action, ['exclude', 'restore'], true), 422);
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 3) {
+            throw ValidationException::withMessages(['reason' => 'Enter an adjustment reason of at least three characters.']);
+        }
+        $exam = DB::connection('exam');
+        $exam->transaction(function () use ($exam, $itemId, $postCode, $action, $reason, $actorId): void {
+            $exam->table('non_cadre_processing_states')->where('id', 1)->lockForUpdate()->first();
+            $item = $exam->table('non_cadre_choice_items')->lockForUpdate()->find($itemId);
+            abort_unless($item, 404);
+            $import = $exam->table('non_cadre_choice_imports')->lockForUpdate()->find($item->choice_import_id);
+            $this->assertAdjustable($import);
+            if ($item->validation_status !== 'valid') {
+                throw ValidationException::withMessages(['choice' => 'Only valid candidate rows can be manually adjusted.']);
+            }
+
+            $validated = $this->jsonList($item->validated_choices);
+            if (! in_array($postCode, $validated, true)) {
+                throw ValidationException::withMessages(['choice' => 'Only a validated existing choice may be excluded or restored.']);
+            }
+
+            $before = $this->jsonList($item->effective_choices);
+            $selected = $action === 'exclude' ? array_diff($before, [$postCode]) : [...$before, $postCode];
+            $after = array_values(array_intersect($validated, $selected));
+            if ($after !== $before) {
+                $this->recordAdjustment($itemId, $before, $after, $reason, $actorId, strtoupper($action), ['post_code' => $postCode]);
+                $this->refreshAfterAdjustment((int) $import->id);
+            }
         });
+    }
+
+    public function adjustmentVersion(int $version): object
+    {
+        $record = DB::connection('exam')->table('non_cadre_choice_imports')->find($version);
+        abort_unless($record, 404);
+        abort_if($record->status !== 'finalized' || $record->is_stale, 409, 'The current finalized NC3 dataset is required.');
+
+        return $record;
+    }
+
+    public function exclusionPreview(object $record, array $filters): array
+    {
+        $query = $this->exclusionQuery((int) $record->id, $filters);
+        $summary = $this->exclusionSummary($record, $query, $filters['posts']);
+        $items = $query->orderBy('i.id')->paginate(50)->withQueryString();
+        $items->through(function (object $item) use ($filters): object {
+            $item->before = $this->jsonList($item->effective_choices);
+            $item->after = array_values(array_diff($item->before, $filters['posts']));
+
+            return $item;
+        });
+
+        return $summary + ['items' => $items];
+    }
+
+    public function excludeChoices(int $version, array $filters, string $revision, ?array $selected, string $reason, ?int $actorId): int
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 3) {
+            throw ValidationException::withMessages(['reason' => 'Enter an adjustment reason of at least three characters.']);
+        }
+        $exam = DB::connection('exam');
+
+        return $exam->transaction(function () use ($exam, $version, $filters, $revision, $selected, $reason, $actorId): int {
+            $exam->table('non_cadre_processing_states')->where('id', 1)->lockForUpdate()->first();
+            $record = $exam->table('non_cadre_choice_imports')->lockForUpdate()->find($version);
+            $this->assertAdjustable($record);
+            if ($exam->table('non_cadre_allocation_runs')->where('is_stale', false)
+                ->whereIn('status', ['queued', 'processing'])->exists()) {
+                throw ValidationException::withMessages(['choice' => 'Wait for the active NC4 stage before adjusting choices.']);
+            }
+
+            $query = $this->exclusionQuery($version, $filters);
+            $summary = $this->exclusionSummary($record, $query, $filters['posts']);
+            if (! hash_equals($summary['revision'], $revision)) {
+                throw ValidationException::withMessages(['choice' => 'The matching rows changed. Refresh the preview and review again.']);
+            }
+
+            if ($selected !== null) {
+                $query->whereIn('i.id', $selected);
+                if ($query->count() !== count($selected)) {
+                    throw ValidationException::withMessages(['choice' => 'Some selected rows are unavailable. Refresh the preview.']);
+                }
+            }
+
+            $changed = 0;
+            foreach ($query->lazyById(250, 'i.id', 'id') as $item) {
+                $before = $this->jsonList($item->effective_choices);
+                $after = array_values(array_diff($before, $filters['posts']));
+                if ($before !== $after) {
+                    $this->recordAdjustment((int) $item->id, $before, $after, $reason, $actorId, 'EXCLUDE', [
+                        'post_codes' => array_values(array_diff($before, $after)),
+                    ]);
+                    $changed++;
+                }
+            }
+            if ($changed > 0) {
+                $this->refreshAfterAdjustment($version);
+                $this->audit('BULK_EXCLUDE', $version, null, [
+                    'filters' => $filters, 'affected_candidates' => $changed, 'reason' => $reason,
+                    'scope' => $selected === null ? 'all_matches' : 'selected_rows',
+                ], $actorId, 'choice_import');
+            }
+
+            return $changed;
+        });
+    }
+
+    private function assertAdjustable(?object $import): void
+    {
+        if (! $import || $import->status !== 'finalized' || $import->is_stale) {
+            throw ValidationException::withMessages(['choice' => 'Manual adjustment is allowed only on the current finalized NC3 dataset.']);
+        }
+    }
+
+    private function exclusionQuery(int $version, array $filters): Builder
+    {
+        $query = DB::connection('exam')->table('non_cadre_choice_items as i')
+            ->join('registrations as r', 'r.id', '=', 'i.registration_id')
+            ->where('i.choice_import_id', $version)->where('i.validation_status', 'valid')
+            ->where(function (Builder $choices) use ($filters): void {
+                foreach ($filters['posts'] as $code) {
+                    $choices->orWhereJsonContains('i.effective_choices', $code);
+                }
+            })
+            ->select('i.id', 'i.reg', 'i.effective_choices', 'r.bachelor_subject_code');
+
+        if ($filters['mode'] === 'candidate') {
+            $query->where('i.reg', $filters['reg']);
+        } elseif ($filters['mode'] === 'subjects') {
+            $query->whereIn('r.bachelor_subject_code', $filters['subjects']);
+        } elseif ($filters['mode'] === 'except_subjects') {
+            $query->where(function (Builder $subjects) use ($filters): void {
+                $subjects->whereNotIn('r.bachelor_subject_code', $filters['subjects'])
+                    ->orWhereNull('r.bachelor_subject_code');
+            });
+        }
+
+        return $query;
+    }
+
+    private function exclusionSummary(object $record, Builder $query, array $posts): array
+    {
+        // Bind confirmation to this dataset and the exact effective choices shown by the preview.
+        $hash = hash_init('sha256');
+        hash_update($hash, json_encode([$record->dataset_hash, $posts], JSON_THROW_ON_ERROR));
+        $count = 0;
+        $empty = 0;
+        foreach ((clone $query)->lazyById(250, 'i.id', 'id') as $item) {
+            $choices = $this->jsonList($item->effective_choices);
+            $count++;
+            $empty += array_diff($choices, $posts) === [] ? 1 : 0;
+            hash_update($hash, json_encode([$item->id, $item->bachelor_subject_code, $choices], JSON_THROW_ON_ERROR));
+        }
+
+        return ['count' => $count, 'empty' => $empty, 'revision' => hash_final($hash)];
+    }
+
+    private function recordAdjustment(int $itemId, array $before, array $after, string $reason, ?int $actorId, string $action, array $details): void
+    {
+        $exam = DB::connection('exam');
+        $exam->table('non_cadre_choice_adjustments')->insert([
+            'choice_item_id' => $itemId, 'before_choices' => json_encode($before), 'after_choices' => json_encode($after),
+            'reason' => $reason, 'actor_id' => $actorId, 'created_at' => now(),
+        ]);
+        $exam->table('non_cadre_choice_items')->where('id', $itemId)
+            ->update(['effective_choices' => json_encode($after), 'updated_at' => now()]);
+        $this->audit($action, $itemId, ['choices' => $before], [
+            'choices' => $after, 'reason' => $reason, ...$details,
+        ], $actorId);
+    }
+
+    private function refreshAfterAdjustment(int $version): void
+    {
+        $exam = DB::connection('exam');
+        $exam->table('non_cadre_choice_imports')->where('id', $version)
+            ->update(['dataset_hash' => $this->hashItems($version), 'updated_at' => now()]);
+        $exam->table('non_cadre_allocation_runs')->where('is_stale', false)->update([
+            'is_stale' => true, 'stale_reason' => 'NC3 effective choice was manually adjusted. Re-run NC4 Allocation.',
+            'staled_at' => now(), 'updated_at' => now(),
+        ]);
+        $exam->table('non_cadre_processing_states')->where('id', 1)
+            ->update(['allocation_status' => 'stale', 'reporting_status' => 'stale', 'updated_at' => now()]);
     }
 
     public function paginatedItems(int $importId, string $search='', string $filter='all'):LengthAwarePaginator
     {
         $q=DB::connection('exam')->table('non_cadre_choice_items as i')->where('i.choice_import_id', $importId)->select('i.*');
         if($search!=='')$q->where(fn ($x) =>$x->where('i.reg', 'like', '%'.$search.'%')->orWhere('i.user_id', 'like', '%'.$search.'%'));
-        $map=['eligible'=>'ALLOCATION_ELIGIBLE', 'historical'=>'CADRE_ALLOCATED_HISTORICAL_ONLY', 'not_eligible'=>'NO_VALID_CHOICE', 'empty'=>'EMPTY_CHOICE', 'invalid'=>'INVALID'];
+        $map=['eligible'=>'ALLOCATION_ELIGIBLE', 'historical'=>'CADRE_ALLOCATED_HISTORICAL_ONLY', 'empty'=>'EMPTY_CHOICE', 'invalid'=>'INVALID'];
         if(isset($map[$filter]))$q->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(i.validation_summary, '$.population_status')) = ?", [$map[$filter]]);
+        if ($filter === 'eligible') {
+            $q->whereJsonLength('i.effective_choices', '>', 0);
+        }
+        if ($filter === 'not_eligible') {
+            $q->where(function (Builder $query): void {
+                $query->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(i.validation_summary, '$.population_status')) = ?", ['NO_VALID_CHOICE'])
+                    ->orWhere(function (Builder $depleted): void {
+                        $depleted->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(i.validation_summary, '$.population_status')) = ?", ['ALLOCATION_ELIGIBLE'])
+                            ->whereJsonLength('i.effective_choices', 0);
+                    });
+            });
+        }
         if($filter==='adjusted')$q->whereColumn('i.validated_choices', '<>', 'i.effective_choices');
 
         return $q->orderBy('i.reg')->paginate(20)->withQueryString();
@@ -334,13 +504,15 @@ final class NonCadreChoiceService
         foreach($items as $i) {
             $s=json_decode((string) $i->validation_summary, true) ?: [];
             $p=$s['population_status']??'INVALID';
-            if($p==='ALLOCATION_ELIGIBLE')$c['allocation_eligible']++;
+            $v=$this->jsonList($i->validated_choices);
+            $e=$this->jsonList($i->effective_choices);
+            if ($p === 'ALLOCATION_ELIGIBLE') {
+                $c[$e === [] ? 'no_valid_choice' : 'allocation_eligible']++;
+            }
             elseif($p==='CADRE_ALLOCATED_HISTORICAL_ONLY')$c['historical_only']++;
             elseif($p==='EMPTY_CHOICE')$c['empty']++;
             elseif($p==='NO_VALID_CHOICE')$c['no_valid_choice']++;
             else$c['invalid']++;
-            $v=$this->jsonList($i->validated_choices);
-            $e=$this->jsonList($i->effective_choices);
             if($v!==$e) {
                 $c['adjusted_candidates']++;
                 $c['excluded_choices']+=max(0, count($v)-count($e));
@@ -366,18 +538,32 @@ return$c;
     }
     private function hashItems(int $id):string
     {
-        $rows=DB::connection('exam')->table('non_cadre_choice_items')->where('choice_import_id', $id)->where('validation_status', 'valid')->orderBy('reg')->get()->map(fn ($r) =>[(string) $r->user_id, (string) $r->reg, $this->jsonList($r->original_choices), $this->jsonList($r->validated_choices), $this->jsonList($r->effective_choices), (string) $r->validation_status])->all();
+        $rows = DB::connection('exam')->table('non_cadre_choice_items')
+            ->where('choice_import_id', $id)->where('validation_status', 'valid')->orderBy('reg')
+            ->lazy(500);
+        $hash = hash_init('sha256');
+        hash_update($hash, '[');
+        $separator = '';
+        foreach ($rows as $row) {
+            hash_update($hash, $separator.json_encode([
+                (string) $row->user_id, (string) $row->reg, $this->jsonList($row->original_choices),
+                $this->jsonList($row->validated_choices), $this->jsonList($row->effective_choices), (string) $row->validation_status,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+            $separator = ',';
+        }
+        hash_update($hash, ']');
 
-        return hash('sha256', json_encode($rows, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
+        return hash_final($hash);
     }
+
     /** @return list<string> */private function jsonList(mixed $v):array
     {
         $v=is_array($v) ? $v : json_decode((string) $v, true);
 
         return array_values(array_map('strval', is_array($v) ? $v : []));
     }
-    private function audit(string $action,int $id,?array $before,?array $after,?int $actor):void
+    private function audit(string $action, int $id, ?array $before, ?array $after, ?int $actor, string $entity = 'choice'): void
     {
-        DB::connection('exam')->table('non_cadre_processing_audits')->insert(['stage'=>'choice', 'action'=>$action, 'entity_type'=>'choice', 'entity_id'=>$id, 'before_payload'=>$before ? json_encode($before) : null, 'after_payload'=>$after ? json_encode($after) : null, 'actor_id'=>$actor, 'created_at'=>now()]);
+        DB::connection('exam')->table('non_cadre_processing_audits')->insert(['stage'=>'choice', 'action'=>$action, 'entity_type'=>$entity, 'entity_id'=>$id, 'before_payload'=>$before ? json_encode($before) : null, 'after_payload'=>$after ? json_encode($after) : null, 'actor_id'=>$actor, 'created_at'=>now()]);
     }
 }

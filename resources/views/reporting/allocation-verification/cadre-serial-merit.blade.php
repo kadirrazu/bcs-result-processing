@@ -15,7 +15,7 @@
             <button class="btn btn-primary" type="submit">Export PDF</button>
         </form>
 
-        <button class="btn btn-outline-primary" type="button" onclick="window.print()">Print</button>
+        <button class="btn btn-outline-primary" type="button" onclick="window.print()">Print Page</button>
 
         <a class="btn btn-outline-secondary" href="{{ route('examination-reports.cadre.index') }}">
             Back
@@ -233,4 +233,7 @@
         @endif
     @endforeach
 @endforeach
+@if($pagination->hasPages())
+    <div class="no-print">{{ $pagination->links() }}</div>
+@endif
 @endsection

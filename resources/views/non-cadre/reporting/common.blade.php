@@ -3,7 +3,7 @@
 @section('page-header')
 <div class="row g-2 align-items-center">
     <div class="col"><div class="page-pretitle">NC5 · {{ ucfirst($mode) }}</div><h2 class="page-title"> {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }} Position Allocation {{ $mode==='booklet'?'Booklet Publishing':'Verification' }} Report</h2></div>
-    <div class="col-auto d-flex gap-2 no-print"><form method="POST" action="{{ route('non-cadre.reporting.common.pdf',$mode) }}">@csrf<button class="btn btn-primary">Export PDF</button></form><button class="btn btn-outline-primary" type="button" onclick="window.print()">Print</button><a class="btn btn-outline-secondary" href="{{ route('non-cadre.reporting.index') }}">Back</a></div>
+    <div class="col-auto d-flex gap-2 no-print"><form method="POST" action="{{ route('non-cadre.reporting.common.pdf',$mode) }}">@csrf<button class="btn btn-primary">Export Full PDF</button></form><button class="btn btn-outline-primary" type="button" onclick="window.print()">Print Page</button><a class="btn btn-outline-secondary" href="{{ route('non-cadre.reporting.index') }}">Back</a></div>
 </div>
 @endsection
 @section('content')
@@ -21,5 +21,5 @@
 <td class="align-middle small" style="min-width:320px"><div style="display:grid;grid-template-columns:repeat(10,max-content);gap:3px 4px;align-items:center">@forelse($choices as $i=>$choice)@php($isAllocated=(string)$choice===(string)$r->post_code)<span class="badge {{ $isAllocated ? 'bg-red-lt text-red fw-bold' : 'bg-green-lt' }} d-inline-flex flex-column align-items-center justify-content-center px-2 py-1" style="line-height:1.05;min-width:44px"><span style="font-size:9px" class="{{ $isAllocated ? 'text-red' : 'text-secondary' }}">#{{ str_pad((string)($i+1),2,'0',STR_PAD_LEFT) }}</span><span class="fw-bold" style="font-size:10px">{{ $choice }}</span></span>@empty<span class="text-secondary">—</span>@endforelse</div></td>
 <td class="align-middle">@if($r->post_code)<strong>{{ $r->post_code }}</strong><br><span class="text-secondary">{{ $r->post_title }}</span>@else—@endif</td>
 <td class="text-center align-middle">{{ $r->choice_position ?: '—' }}</td><td class="text-center align-middle">{{ $r->allocation_basis ?: '—' }}</td><td class="align-middle small">{{ $r->historical_exclusion_reason ?: ($r->decision_reason ?: '—') }}</td>
-</tr>@endforeach</tbody></table></div><div class="card-footer">{{ $rows->links() }}</div></div>
+</tr>@endforeach</tbody></table></div><div class="card-footer d-flex flex-wrap justify-content-between gap-2"><span class="text-secondary">{{ $rows->firstItem() ?? 0 }}–{{ $rows->lastItem() ?? 0 }} of {{ number_format($rows->total()) }} candidates</span>{{ $rows->links() }}</div></div>
 @endsection

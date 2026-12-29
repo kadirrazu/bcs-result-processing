@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reporting;
 
+use App\Enums\ResultVisibilityModule;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessAllocationVerificationPdfExport;
 use App\Models\AllocationA5Run;
@@ -12,6 +13,7 @@ use App\Services\Allocation\AllocationResultDispositionService;
 use App\Services\Reporting\AllocationVerificationReportService;
 use App\Services\ResultVisibility\ResultMask;
 use App\Support\Examinations\ExaminationContext;
+use App\Support\Reporting\ReportPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +45,7 @@ final class CadreSectionReportingController extends Controller
             'kind' => 'general',
             'title' => 'General Cadre-wise Allocation Verification Reports',
             'description' => 'Every report includes the current ACTIVE General Merit candidates whose exact Allocation-ready Choice contains the selected General cadre.',
-            'cadres' => $reports->generalCadres($a5),
+            ...$this->cadreIndex($reports->generalCadres($a5)),
             'searchPlaceholder' => 'e.g. 125 or PLIC',
             'filterLabel' => 'All General Cadres',
             'emptyMessage' => 'No current General cadre Allocation-ready Choice evidence found.',
@@ -62,7 +64,7 @@ final class CadreSectionReportingController extends Controller
             'kind' => 'technical',
             'title' => 'Technical Cadre-wise Allocation Verification Reports',
             'description' => 'Every report includes all candidates in the finalized cadre-specific merit-eligible population.',
-            'cadres' => $reports->technicalCadres($a5),
+            ...$this->cadreIndex($reports->technicalCadres($a5)),
             'searchPlaceholder' => 'e.g. 540 or MEDI',
             'filterLabel' => 'All Technical Cadres',
             'emptyMessage' => 'No current technical cadre merit evidence found.',
@@ -76,7 +78,7 @@ final class CadreSectionReportingController extends Controller
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->build($type, $a5);
+        $data = $reports->build($type, $a5, filters: $this->reportFilters());
 
         return view('reporting.allocation-verification.report', $data + [
             'examination' => $context->current(),
@@ -92,7 +94,7 @@ final class CadreSectionReportingController extends Controller
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->build('general-cadre', $a5, $cadreCode);
+        $data = $reports->build('general-cadre', $a5, $cadreCode, filters: $this->reportFilters());
 
         return view('reporting.allocation-verification.report', $data + [
             'examination' => $context->current(),
@@ -108,7 +110,7 @@ final class CadreSectionReportingController extends Controller
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->build('technical-cadre', $a5, $cadreCode);
+        $data = $reports->build('technical-cadre', $a5, $cadreCode, filters: $this->reportFilters());
 
         return view('reporting.allocation-verification.report', $data + [
             'examination' => $context->current(),
@@ -131,7 +133,7 @@ final class CadreSectionReportingController extends Controller
             'mode' => 'booklet',
             'title' => 'General Cadre-wise Allocation Booklet Printing Reports',
             'description' => 'Identity-bearing booklet reports for the current ACTIVE General Merit population whose exact Allocation-ready Choice contains the selected General cadre.',
-            'cadres' => $reports->generalCadres($a5),
+            ...$this->cadreIndex($reports->generalCadres($a5)),
             'searchPlaceholder' => 'e.g. 125 or PLIC',
             'filterLabel' => 'All General Cadres',
             'emptyMessage' => 'No current General cadre Allocation-ready Choice evidence found.',
@@ -151,7 +153,7 @@ final class CadreSectionReportingController extends Controller
             'mode' => 'booklet',
             'title' => 'Technical Cadre-wise Allocation Booklet Printing Reports',
             'description' => 'Identity-bearing booklet reports for finalized cadre-specific merit-eligible populations.',
-            'cadres' => $reports->technicalCadres($a5),
+            ...$this->cadreIndex($reports->technicalCadres($a5)),
             'searchPlaceholder' => 'e.g. 540 or MEDI',
             'filterLabel' => 'All Technical Cadres',
             'emptyMessage' => 'No current technical cadre merit evidence found.',
@@ -165,7 +167,7 @@ final class CadreSectionReportingController extends Controller
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->buildBooklet($type, $a5);
+        $data = $reports->buildBooklet($type, $a5, filters: $this->reportFilters());
 
         return view('reporting.allocation-verification.report', $data + [
             'examination' => $context->current(),
@@ -182,7 +184,7 @@ final class CadreSectionReportingController extends Controller
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->buildBooklet('general-cadre', $a5, $cadreCode);
+        $data = $reports->buildBooklet('general-cadre', $a5, $cadreCode, filters: $this->reportFilters());
 
         return view('reporting.allocation-verification.report', $data + [
             'examination' => $context->current(),
@@ -199,7 +201,7 @@ final class CadreSectionReportingController extends Controller
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->buildBooklet('technical-cadre', $a5, $cadreCode);
+        $data = $reports->buildBooklet('technical-cadre', $a5, $cadreCode, filters: $this->reportFilters());
 
         return view('reporting.allocation-verification.report', $data + [
             'examination' => $context->current(),
@@ -207,6 +209,31 @@ final class CadreSectionReportingController extends Controller
             'cadreCode' => $cadreCode,
             'booklet' => true,
         ]);
+    }
+
+    private function cadreIndex(\Illuminate\Support\Collection $cadres): array
+    {
+        $data = request()->validate(['cadre_search' => ['nullable', 'string', 'max:60'], 'cadre' => ['nullable', 'integer']]);
+        $search = mb_strtoupper(trim($data['cadre_search'] ?? ''));
+        $code = (int) ($data['cadre'] ?? 0);
+        $matches = $cadres->filter(fn (array $row) => (!$code || (int) $row['code'] === $code)
+            && ($search === '' || str_contains((string) $row['code'], $search) || str_contains(mb_strtoupper($row['abbr']), $search)));
+
+        return ['cadres' => ReportPage::of($matches), 'cadreOptions' => $cadres];
+    }
+
+    private function reportFilters(): array
+    {
+        $filters = request()->validate([
+            'candidate_search' => ['nullable', 'string', 'max:100'],
+            'merit_position' => ['nullable', 'integer', 'min:1'],
+            'allocated_cadre' => ['nullable', 'string', 'max:12'],
+            'quota' => ['nullable', 'in:CFF,EM,PHC'],
+            'allocation_status' => ['nullable', 'in:ALLOCATED,NOT_ALLOCATED'],
+        ]);
+        $filters['identity_search_allowed'] = ! app(ResultMask::class)->coded(ResultVisibilityModule::CadreDisposition);
+
+        return $filters;
     }
 
     public function queueBookletPdf(
@@ -247,7 +274,7 @@ final class CadreSectionReportingController extends Controller
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->buildCadreSerialMerit($a5);
+        $data = $reports->buildCadreSerialMerit($a5, interactive: true);
 
         return view('reporting.allocation-verification.cadre-serial-merit', $data + [
             'examination' => $context->current(),

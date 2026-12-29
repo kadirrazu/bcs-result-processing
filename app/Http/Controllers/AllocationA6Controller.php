@@ -21,6 +21,7 @@ use App\Services\Allocation\AllocationResultDispositionService;
 use App\Services\Reporting\ReportExportFileStore;
 use App\Services\ResultVisibility\ResultMask;
 use App\Support\Examinations\ExaminationContext;
+use App\Support\Reporting\ReportPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,32 +58,31 @@ final class AllocationA6Controller extends Controller
         if (! in_array($status, ['ALL', 'PENDING', 'VERIFIED', 'FAILED'], true)) $status = 'ALL';
         $search = trim((string) $request->query('search', ''));
 
+        $latestReviews = AllocationSpecialRequirementReviewEvent::query()
+            ->where('allocation_a5_run_id', (int) $a5->id)
+            ->groupBy('registration_id', 'circular_entry_id')
+            ->selectRaw('registration_id, circular_entry_id, MAX(id) as review_id');
         $rows = AllocationA4Result::query()
-            ->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id)
+            ->where('allocation_a4_results.allocation_a4_run_id', (int) $a5->allocation_a4_run_id)
             ->join('circular_entries as ce', 'ce.id', '=', 'allocation_a4_results.circular_entry_id')
             ->join('registrations as r', 'r.id', '=', 'allocation_a4_results.registration_id')
+            ->leftJoinSub($latestReviews, 'latest_review', function ($join): void {
+                $join->on('latest_review.registration_id', '=', 'allocation_a4_results.registration_id')
+                    ->on('latest_review.circular_entry_id', '=', 'allocation_a4_results.circular_entry_id');
+            })
+            ->leftJoin((new AllocationSpecialRequirementReviewEvent())->getTable().' as review', 'review.id', '=', 'latest_review.review_id')
             ->where('ce.special_requirement', true)
             ->select([
                 'allocation_a4_results.registration_id', 'allocation_a4_results.reg', 'allocation_a4_results.cadre_code',
                 'allocation_a4_results.merit_position', 'allocation_a4_results.allocation_basis', 'allocation_a4_results.circular_entry_id',
                 'r.name as candidate_name', 'ce.cadre_name_snapshot', 'ce.post_name_snapshot', 'ce.special_requirement_comment',
+                'review.note as review_note', 'review.created_at as reviewed_at',
             ])
+            ->selectRaw("COALESCE(review.status, 'PENDING') as review_status")
+            ->when($status !== 'ALL', fn ($q) => $q->whereRaw("COALESCE(review.status, 'PENDING') = ?", [$status]))
             ->when($search !== '', fn ($q) => $q->where(fn ($n) => $n->where('r.reg', 'like', '%'.$search.'%')->orWhere('r.name', 'like', '%'.$search.'%')))
-            ->orderBy('allocation_a4_results.cadre_code')->orderBy('allocation_a4_results.merit_position')->get();
-
-        $latestReviews = AllocationSpecialRequirementReviewEvent::query()
-            ->where('allocation_a5_run_id', (int) $a5->id)
-            ->orderBy('id')->get()
-            ->keyBy(fn ($event) => (int) $event->registration_id.':'.(int) $event->circular_entry_id);
-
-        $rows = $rows->map(function ($row) use ($latestReviews) {
-            $review = $latestReviews->get((int) $row->registration_id.':'.(int) $row->circular_entry_id);
-            $row->review_status = $review?->status ?? 'PENDING';
-            $row->review_note = $review?->note;
-            $row->reviewed_at = $review?->created_at;
-
-            return $row;
-        })->when($status !== 'ALL', fn ($items) => $items->filter(fn ($row) => $row->review_status === $status)->values());
+            ->orderBy('allocation_a4_results.cadre_code')->orderBy('allocation_a4_results.merit_position')
+            ->orderBy('allocation_a4_results.registration_id')->paginate(ReportPage::SIZE)->withQueryString();
 
         $abbr = $reports->abbreviations($rows->pluck('cadre_code'));
 
@@ -137,7 +137,7 @@ final class AllocationA6Controller extends Controller
                     ->orWhere('r.name', 'like', '%'.$search.'%');
             });
         }
-        $results = $query->orderBy('r.reg')->paginate(100)->withQueryString();
+        $results = $query->orderBy('r.reg')->paginate(ReportPage::SIZE)->withQueryString();
         $allocatedRegs = AllocationA4Result::query()
             ->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id)
             ->whereIn('reg', $results->pluck('reg'))->get()->keyBy('reg');
@@ -165,7 +165,7 @@ final class AllocationA6Controller extends Controller
     public function cadres(AllocationA6ReadinessService $readiness, AllocationA6ReportService $reports): View
     {
         $a5 = $readiness->requireReady();
-        $cadres = $reports->cadres($a5);
+        $cadres = ReportPage::of($reports->cadres($a5));
 
         return view('allocation.a6.cadres', compact('a5', 'cadres'));
     }
@@ -190,7 +190,7 @@ final class AllocationA6Controller extends Controller
                     ->where('ard.allocation_a5_run_id', $a5->id)->where('ard.status', $status);
             });
         }
-        $results = $query->orderBy('merit_position')->orderBy('reg')->paginate(100)->withQueryString();
+        $results = $query->orderBy('merit_position')->orderBy('reg')->paginate(ReportPage::SIZE)->withQueryString();
         $names = Registration::query()->whereIn('id', $results->pluck('registration_id'))->pluck('name', 'id');
         $dispositionMap = $this->dispositions->dispositionMap($a5, $results->pluck('registration_id'));
 
@@ -212,6 +212,7 @@ final class AllocationA6Controller extends Controller
         $a5 = $readiness->requireReady();
         $rows = $summary->rows($a5);
         $totals = $summary->totals($rows);
+        $rows = ReportPage::of($rows);
 
         return view('allocation.a6.summary', compact('a5', 'rows', 'totals'));
     }
@@ -223,6 +224,7 @@ final class AllocationA6Controller extends Controller
         $a5 = $readiness->requireReady();
         $rows = $summary->rows($a5);
         $totals = $summary->totals($rows);
+        $rows = ReportPage::of($rows);
 
         return view('allocation.a6.summary-short', compact('a5', 'rows', 'totals'));
     }

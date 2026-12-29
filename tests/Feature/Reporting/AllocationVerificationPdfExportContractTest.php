@@ -22,7 +22,7 @@ final class AllocationVerificationPdfExportContractTest extends TestCase
         self::assertStringContainsString('cadre-filter', $listing);
         self::assertStringContainsString('eligible_count', $listing);
         self::assertStringContainsString('> 0', $listing);
-        self::assertStringContainsString('Export PDF', $report);
+        self::assertStringContainsString('Export Full PDF', $report);
         self::assertStringContainsString('@page{size:legal landscape;margin:0.5in}', $sharedStyle);
         self::assertStringContainsString('ProcessAllocationVerificationPdfExport', $controller);
         self::assertStringContainsString("self::BOOKLET_EXPORT_MODULE", $controller);

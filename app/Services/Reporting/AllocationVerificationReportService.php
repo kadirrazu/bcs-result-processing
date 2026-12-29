@@ -20,8 +20,10 @@ use App\Models\Registration;
 use App\Services\Allocation\AllocationA6ReportService;
 use App\Services\Allocation\AllocationResultDispositionService;
 use App\Services\ChoiceOptimization\FinalAllocationReadyChoiceService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\LazyCollection;
 
 /**
  * Read-only Allocation Verification + Booklet Printing reporting.
@@ -70,7 +72,7 @@ final class AllocationVerificationReportService
         );
 
         $counts = [];
-        foreach ($candidateQuery->get(['registration_id', 'choice_codes']) as $candidate) {
+        foreach ($candidateQuery->select('id', 'registration_id', 'choice_codes')->lazyById(500) as $candidate) {
             $registrationId = (int) $candidate->registration_id;
             if (! $generalMeritIds->has($registrationId)) {
                 continue;
@@ -131,61 +133,24 @@ final class AllocationVerificationReportService
             ])->values();
     }
 
-    /** @return array{title:string,cadre:?array,rows:Collection,summary:?array,quotaSummary:?array} */
-    /** @return array{title:string,cadre:?array,rows:Collection,summary:?array,quotaSummary:?array} */
-    public function build(string $type, AllocationA5Run $a5, ?int $cadreCode = null): array
+    public function build(string $type, AllocationA5Run $a5, ?int $cadreCode = null, ?array $filters = null): array
     {
-        $type = strtolower(trim($type));
-        $meritRunId = $this->requireMeritRunId();
-        $disposition = $this->dispositions->snapshot($a5);
-        $key = $this->reportCacheKey('verification', [
-            'a5' => (int) $a5->id,
-            'a4' => (int) $a5->allocation_a4_run_id,
-            'merit' => $meritRunId,
-            'disposition_revision' => (int) $disposition['revision'],
-            'disposition_hash' => (string) $disposition['hash'],
-            'type' => $type,
-            'cadre' => (int) ($cadreCode ?? 0),
-        ]);
-
-        return Cache::remember(
-            $key,
-            now()->addHours(6),
-            fn (): array =>
-            $this->buildUncached($type, $a5, $cadreCode)
-        );
+        return $this->buildReport($type, $a5, $cadreCode, false, true, $filters);
     }
 
-    /** @return array{title:string,cadre:?array,rows:Collection,summary:?array,quotaSummary:?array,meritHeadingLines:array} */
-    public function buildBooklet(string $type, AllocationA5Run $a5, ?int $cadreCode = null): array
+    public function buildBooklet(string $type, AllocationA5Run $a5, ?int $cadreCode = null, ?array $filters = null): array
     {
-        $type = strtolower(trim($type));
-        $meritRunId = $this->requireMeritRunId();
-        $disposition = $this->dispositions->snapshot($a5);
-        $key = $this->reportCacheKey('booklet', [
-            'a5' => (int) $a5->id,
-            'a4' => (int) $a5->allocation_a4_run_id,
-            'merit' => $meritRunId,
-            'disposition_revision' => (int) $disposition['revision'],
-            'disposition_hash' => (string) $disposition['hash'],
-            'type' => $type,
-            'cadre' => (int) ($cadreCode ?? 0),
-        ]);
-
-        return Cache::remember(
-            $key,
-            now()->addHours(6),
-            fn (): array =>
-            $this->buildUncached($type, $a5, $cadreCode, true, false)
-        );
+        return $this->buildReport($type, $a5, $cadreCode, true, false, $filters);
     }
 
-    private function buildUncached(
+    /** A null filter set selects the full, lazy PDF population. An empty array selects an HTML page. */
+    private function buildReport(
         string $type,
         AllocationA5Run $a5,
-        ?int $cadreCode = null,
-        bool $includeIdentity = false,
-        bool $includeHigherChoice = true,
+        ?int $cadreCode,
+        bool $includeIdentity,
+        bool $includeHigherChoice,
+        ?array $filters,
     ): array {
         $meritRunId = $this->requireMeritRunId();
         $type = strtolower(trim($type));
@@ -210,7 +175,6 @@ final class AllocationVerificationReportService
 
         $title = '';
         $cadre = null;
-        $specificRanks = collect();
 
         if ($type === 'common') {
             $title = $includeIdentity ? 'Common Merit Position Allocation Booklet Printing Report' : 'Common Merit Position Allocation Verification Report';
@@ -248,7 +212,7 @@ final class AllocationVerificationReportService
             $a4Run = AllocationA4Run::query()->findOrFail((int) $a5->allocation_a4_run_id);
             $inputRegistrationIds = AllocationInputCandidate::query()
                 ->where('input_freeze_id', (int) $a4Run->input_freeze_id)
-                ->pluck('registration_id');
+                ->select('registration_id');
 
             $quotaRegistrationQuery = Registration::query()
                 ->whereIn('id', $inputRegistrationIds)
@@ -265,9 +229,9 @@ final class AllocationVerificationReportService
                 $includeIdentity
             );
 
-            $quotaRegistrationIds = $quotaRegistrationQuery->pluck('id');
+            $quotaRegistrationIds = $quotaRegistrationQuery->select('id');
 
-            $base->whereIn('registration_id', $quotaRegistrationIds)
+            $base->whereIn('merit_results.registration_id', $quotaRegistrationIds)
                 ->orderByRaw('CASE WHEN common_merit_position IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('common_merit_position')
                 ->orderByRaw('CASE WHEN general_merit_position IS NULL THEN 1 ELSE 0 END')
@@ -302,19 +266,13 @@ final class AllocationVerificationReportService
                 $includeIdentity
             );
 
-            $eligibleRegistrationIds = $candidateQuery
-                ->get(['registration_id', 'choice_codes'])
-                ->filter(function (AllocationInputCandidate $candidate) use ($cadreCode): bool {
-                    return collect((array) $candidate->choice_codes)
-                        ->map(fn ($code) => (int) $code)
-                        ->contains($cadreCode);
-                })
-                ->pluck('registration_id')
-                ->map(fn ($id) => (int) $id)
-                ->values();
+            $eligibleRegistrationIds = $candidateQuery->where(function (Builder $query) use ($cadreCode): void {
+                $query->whereJsonContains('choice_codes', $cadreCode)
+                    ->orWhereJsonContains('choice_codes', (string) $cadreCode);
+            })->select('registration_id');
 
             $base->whereNotNull('general_merit_position')
-                ->whereIn('registration_id', $eligibleRegistrationIds)
+                ->whereIn('merit_results.registration_id', $eligibleRegistrationIds)
                 ->orderBy('general_merit_position');
 
             $cadre = [
@@ -335,15 +293,14 @@ final class AllocationVerificationReportService
                 'merit_cadre_ranks.registration_id',
                 $includeIdentity
             );
-            $rankRows = $rankQuery
-                ->orderBy('cadre_merit_position')
-                ->get();
-            abort_if($rankRows->isEmpty(), 404, 'No current technical cadre merit evidence was found.');
+            $first = (clone $rankQuery)->orderBy('cadre_merit_position')->first();
+            abort_if(! $first, 404, 'No current technical cadre merit evidence was found.');
+            $base->joinSub(
+                $rankQuery->select('registration_id', 'cadre_merit_position'),
+                'report_rank', 'report_rank.registration_id', '=', 'merit_results.registration_id',
+            )->addSelect('report_rank.cadre_merit_position as specific_merit_position')
+                ->orderBy('report_rank.cadre_merit_position');
 
-            $specificRanks = $rankRows->keyBy('registration_id');
-            $base->whereIn('registration_id', $rankRows->pluck('registration_id'));
-
-            $first = $rankRows->first();
             $cadre = [
                 'code' => (int) $cadreCode,
                 'abbr' => (string) $first->cadre_abbr,
@@ -354,13 +311,129 @@ final class AllocationVerificationReportService
             abort(404);
         }
 
-        $merits = $base->get();
-        if ($type === 'technical-cadre') {
-            $byRegistration = $merits->keyBy('registration_id');
-            $merits = $specificRanks->sortBy('cadre_merit_position')
-                ->map(fn ($rank) => $byRegistration->get((int) $rank->registration_id))
-                ->filter()->values();
+        $base->orderBy('merit_results.registration_id')
+            ->leftJoin('allocation_a4_results as report_allocation', function ($join) use ($a5): void {
+                $join->on('report_allocation.registration_id', '=', 'merit_results.registration_id')
+                    ->where('report_allocation.allocation_a4_run_id', (int) $a5->allocation_a4_run_id);
+            })
+            ->leftJoin('registrations as report_registration', 'report_registration.id', '=', 'merit_results.registration_id');
+
+        [$summary, $quotaSummary] = $this->reportSummaries($base, $type, $cadre, $a5);
+        $allocatedCadres = collect();
+        if ($filters !== null) {
+            $codes = (clone $base)->reorder()->select('report_allocation.cadre_code')
+                ->whereNotNull('report_allocation.cadre_code')->distinct()->pluck('report_allocation.cadre_code');
+            $abbreviations = $this->a6->abbreviations($codes);
+            $allocatedCadres = $codes->mapWithKeys(fn ($code) => [(int) $code => $abbreviations->get((int) $code, (string) $code)])->sort();
+            $this->applyFilters($base, $type, $includeIdentity, $filters);
         }
+
+        $enrich = fn (Collection $merits) => $this->hydrateRows($merits, $type, $a5, $includeIdentity, $includeHigherChoice);
+        if ($filters !== null) {
+            $rows = $base->paginate(50)->withQueryString();
+            $rows->setCollection($enrich($rows->getCollection()));
+            $totalRows = $rows->total();
+        } else {
+            $totalRows = (clone $base)->toBase()->getCountForPagination();
+            $rows = $base->lazy(50)->chunk(50)->flatMap(fn ($batch) => $enrich($batch->collect()));
+        }
+
+        $meritHeadingLines = match ($type) {
+            'common' => ['COMMON MERIT', 'POSITION'],
+            'general', 'general-cadre' => ['GENERAL MERIT', 'POSITION'],
+            'technical', 'technical-only' => ['TECHNICAL MERIT', 'POSITION'],
+            'technical-cadre' => [strtoupper((string) ($cadre['abbr'] ?? 'TECHNICAL')).' MERIT', 'POSITION'],
+            'quota' => ['APPLICABLE MERIT', 'POSITION'],
+            default => ['MERIT', 'POSITION'],
+        };
+
+        return compact('title', 'cadre', 'rows', 'summary', 'quotaSummary', 'meritHeadingLines', 'allocatedCadres', 'totalRows');
+    }
+
+    private function applyFilters(Builder $query, string $type, bool $booklet, array $filters): void
+    {
+        $search = trim((string) ($filters['candidate_search'] ?? ''));
+        if ($booklet && $search !== '' && ! ($filters['identity_search_allowed'] ?? true)) {
+            $query->whereRaw('1 = 0');
+        } elseif ($booklet && $search !== '') {
+            $pattern = '%'.strtr(mb_strtoupper($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query->where(function (Builder $q) use ($pattern): void {
+                $q->whereRaw("UPPER(report_registration.reg) LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("UPPER(report_registration.name) LIKE ? ESCAPE '!'", [$pattern]);
+            });
+        }
+
+        $merit = match ($type) {
+            'common' => 'merit_results.common_merit_position',
+            'general', 'general-cadre' => 'merit_results.general_merit_position',
+            'technical', 'technical-only' => 'merit_results.technical_merit_position',
+            'technical-cadre' => 'report_rank.cadre_merit_position',
+            'quota' => 'COALESCE(merit_results.common_merit_position, merit_results.general_merit_position, merit_results.technical_merit_position)',
+        };
+        if (($value = trim((string) ($filters['merit_position'] ?? ''))) !== '') {
+            $query->whereRaw($merit.' = ?', [ctype_digit($value) ? (int) $value : -1]);
+        }
+        $allocation = (string) ($filters['allocated_cadre'] ?? '');
+        if ($allocation === 'none') {
+            $query->whereNull('report_allocation.cadre_code');
+        } elseif (ctype_digit($allocation)) {
+            $query->where('report_allocation.cadre_code', (int) $allocation);
+        }
+        if ($type === 'quota') {
+            $quota = match ($filters['quota'] ?? null) {
+                'CFF' => ['report_registration.has_ff_quota', 2],
+                'EM' => ['report_registration.has_em_quota', 1],
+                'PHC' => ['report_registration.has_phc_quota', 1],
+                default => null,
+            };
+            if ($quota !== null) {
+                $query->where(...$quota);
+            }
+            match ($filters['allocation_status'] ?? null) {
+                'ALLOCATED' => $query->whereNotNull('report_allocation.registration_id'),
+                'NOT_ALLOCATED' => $query->whereNull('report_allocation.registration_id'),
+                default => null,
+            };
+        }
+    }
+
+    private function reportSummaries(Builder $base, string $type, ?array $cadre, AllocationA5Run $a5): array
+    {
+        $aggregate = (clone $base)->reorder()->select([])->selectRaw('COUNT(*) as total');
+        if ($cadre !== null) {
+            $code = $cadre['code'];
+            $counts = $aggregate
+                ->selectRaw('SUM(CASE WHEN report_allocation.cadre_code = ? THEN 1 ELSE 0 END) as allocated', [$code])
+                ->selectRaw('SUM(CASE WHEN report_allocation.cadre_code > 0 AND report_allocation.cadre_code <> ? THEN 1 ELSE 0 END) as other', [$code])
+                ->selectRaw('SUM(CASE WHEN COALESCE(report_allocation.cadre_code, 0) = 0 THEN 1 ELSE 0 END) as unallocated')
+                ->toBase()->first();
+            return [[
+                'cadre_code' => $code, 'cadre_abbr' => $cadre['abbr'],
+                'total_post' => (int) $a5->capacityResults()->where('cadre_code', $code)->value('sanctioned_posts'),
+                'eligible' => (int) $counts->total, 'allocated' => (int) $counts->allocated,
+                'non_allocated' => (int) $counts->total - (int) $counts->allocated,
+                'allocated_in_other_cadres' => (int) $counts->other, 'not_allocated_anywhere' => (int) $counts->unallocated,
+            ], null];
+        }
+        if ($type !== 'quota') {
+            return [null, null];
+        }
+
+        $counts = $aggregate
+            ->selectRaw('SUM(CASE WHEN report_registration.has_ff_quota = 2 THEN 1 ELSE 0 END) as cff')
+            ->selectRaw('SUM(CASE WHEN report_registration.has_em_quota = 1 THEN 1 ELSE 0 END) as em')
+            ->selectRaw('SUM(CASE WHEN report_registration.has_phc_quota = 1 THEN 1 ELSE 0 END) as phc')
+            ->selectRaw('COUNT(report_allocation.registration_id) as allocated')
+            ->selectRaw('SUM(CASE WHEN report_allocation.registration_id IS NULL THEN 1 ELSE 0 END) as not_allocated');
+        foreach (['MQ', 'CFF', 'EM', 'PHC'] as $basis) {
+            $counts->selectRaw('SUM(CASE WHEN UPPER(report_allocation.allocation_basis) = ? THEN 1 ELSE 0 END) as allocated_'.strtolower($basis), [$basis]);
+        }
+
+        return [null, array_map('intval', (array) $counts->toBase()->first())];
+    }
+
+    private function hydrateRows(Collection $merits, string $type, AllocationA5Run $a5, bool $includeIdentity, bool $includeHigherChoice): Collection
+    {
         $registrationIds = $merits->pluck('registration_id')->map(fn ($v) => (int) $v)->values();
 
         $registrationColumns = [
@@ -441,16 +514,12 @@ final class AllocationVerificationReportService
             'allocation_a4_results.registration_id',
             $includeIdentity
         );
-        $allA4 = $allA4Query
-            ->orderBy('cadre_code')->orderBy('merit_position')->orderBy('registration_id')
-            ->get(['registration_id', 'cadre_code']);
-        $serialByRegistration = [];
-        $serials = [];
-        foreach ($allA4 as $allocation) {
-            $code = (int) $allocation->cadre_code;
-            $serials[$code] = ($serials[$code] ?? 0) + 1;
-            $serialByRegistration[(int) $allocation->registration_id] = $serials[$code];
-        }
+        $serials = $allA4Query
+            ->whereIn('cadre_code', $allocations->pluck('cadre_code')->unique()->values())
+            ->select('registration_id')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY cadre_code ORDER BY merit_position, registration_id) as allocation_serial');
+        $serialByRegistration = $a5->getConnection()->query()->fromSub($serials, 'report_serials')
+            ->whereIn('registration_id', $registrationIds)->pluck('allocation_serial', 'registration_id');
 
         $historicalChoices = ChoiceOptimizationHistoricalChoice::query()
             ->whereIn('registration_id', $registrationIds)
@@ -482,7 +551,6 @@ final class AllocationVerificationReportService
             $frozenCandidates,
             $historicalChoices,
             $abbr,
-            $specificRanks,
             $type,
             $queueEvidence,
             $finalCutoffs,
@@ -501,9 +569,7 @@ final class AllocationVerificationReportService
             $frozen = $frozenCandidates->get($id);
             $choices = array_values(array_filter((array) ($frozen?->choice_codes ?? []), fn ($v) => filled($v)));
 
-            $specificRank = $type === 'technical-cadre'
-                ? (int) optional($specificRanks->get($id))->cadre_merit_position
-                : null;
+            $specificRank = $type === 'technical-cadre' ? (int) $merit->specific_merit_position : null;
 
             $meritPosition = match ($type) {
                 'common' => $merit->common_merit_position,
@@ -586,67 +652,7 @@ final class AllocationVerificationReportService
             ];
         })->values();
 
-        $summary = null;
-        if (in_array($type, ['general-cadre', 'technical-cadre'], true) && $cadreCode !== null) {
-            $allocated = $rows
-                ->filter(fn (array $row) => (int) ($row['allocation_code'] ?? 0) === $cadreCode)
-                ->count();
-
-            $allocatedInOtherCadres = $rows
-                ->filter(function (array $row) use ($cadreCode): bool {
-                    $allocationCode = (int) ($row['allocation_code'] ?? 0);
-
-                    return $allocationCode > 0 && $allocationCode !== $cadreCode;
-                })
-                ->count();
-
-            $notAllocatedAnywhere = $rows
-                ->filter(fn (array $row): bool => (int) ($row['allocation_code'] ?? 0) === 0)
-                ->count();
-
-            $total = $rows->count();
-            $totalPost = (int) ($a5->capacityResults()
-                ->where('cadre_code', $cadreCode)
-                ->value('sanctioned_posts') ?? 0);
-
-            $summary = [
-                'cadre_code' => $cadreCode,
-                'cadre_abbr' => (string) ($cadre['abbr'] ?? '—'),
-                'total_post' => $totalPost,
-                'eligible' => $total,
-                'allocated' => $allocated,
-                'non_allocated' => $total - $allocated,
-                'allocated_in_other_cadres' => $allocatedInOtherCadres,
-                'not_allocated_anywhere' => $notAllocatedAnywhere,
-            ];
-        }
-
-        $meritHeadingLines = match ($type) {
-            'common' => ['COMMON MERIT', 'POSITION'],
-            'general', 'general-cadre' => ['GENERAL MERIT', 'POSITION'],
-            'technical', 'technical-only' => ['TECHNICAL MERIT', 'POSITION'],
-            'technical-cadre' => [strtoupper((string) ($cadre['abbr'] ?? 'TECHNICAL')).' MERIT', 'POSITION'],
-            'quota' => ['APPLICABLE MERIT', 'POSITION'],
-            default => ['MERIT', 'POSITION'],
-        };
-
-        $quotaSummary = null;
-        if ($type === 'quota') {
-            $quotaSummary = [
-                'total' => $rows->count(),
-                'cff' => $rows->filter(fn (array $row): bool => in_array('CFF', $row['quota_labels'], true))->count(),
-                'em' => $rows->filter(fn (array $row): bool => in_array('EM', $row['quota_labels'], true))->count(),
-                'phc' => $rows->filter(fn (array $row): bool => in_array('PHC', $row['quota_labels'], true))->count(),
-                'allocated' => $rows->where('allocation_outcome', 'ALLOCATED')->count(),
-                'not_allocated' => $rows->where('allocation_outcome', 'NOT_ALLOCATED')->count(),
-                'allocated_mq' => $rows->filter(fn (array $row): bool => $row['allocation_outcome'] === 'ALLOCATED' && ($row['allocation_basis'] ?? null) === 'MQ')->count(),
-                'allocated_cff' => $rows->filter(fn (array $row): bool => $row['allocation_outcome'] === 'ALLOCATED' && ($row['allocation_basis'] ?? null) === 'CFF')->count(),
-                'allocated_em' => $rows->filter(fn (array $row): bool => $row['allocation_outcome'] === 'ALLOCATED' && ($row['allocation_basis'] ?? null) === 'EM')->count(),
-                'allocated_phc' => $rows->filter(fn (array $row): bool => $row['allocation_outcome'] === 'ALLOCATED' && ($row['allocation_basis'] ?? null) === 'PHC')->count(),
-            ];
-        }
-
-        return compact('title', 'cadre', 'rows', 'summary', 'quotaSummary', 'meritHeadingLines');
+        return $rows;
     }
 
     /**
@@ -659,165 +665,93 @@ final class AllocationVerificationReportService
      *
      * @return array{title:string,rows_per_group:int,sections:Collection}
      */
-    /** @return array{title:string,rows_per_group:int,sections:Collection} */
-    public function buildCadreSerialMerit(AllocationA5Run $a5): array
+    public function buildCadreSerialMerit(AllocationA5Run $a5, bool $interactive = false): array
     {
         $meritRunId = $this->requireMeritRunId();
-        $disposition = $this->dispositions->snapshot($a5);
-        $key = $this->reportCacheKey('cadre-serial-merit', [
-            'a5' => (int) $a5->id,
-            'a4' => (int) $a5->allocation_a4_run_id,
-            'merit' => $meritRunId,
-            'disposition_revision' => (int) $disposition['revision'],
-            'disposition_hash' => (string) $disposition['hash'],
-        ]);
-
-        return Cache::remember(
-            $key,
-            now()->addHours(6),
-            fn (): array =>
-            $this->buildCadreSerialMeritUncached($a5)
-        );
-    }
-
-    private function buildCadreSerialMeritUncached(AllocationA5Run $a5): array
-    {
-        $meritRunId = $this->requireMeritRunId();
-
         $allocationQuery = AllocationA4Result::query()
             ->where('allocation_a4_run_id', (int) $a5->allocation_a4_run_id);
+        $this->dispositions->applyPublishedOnly($allocationQuery, $a5, 'allocation_a4_results.registration_id');
+        $counts = (clone $allocationQuery)->selectRaw('cadre_code, COUNT(*) as total')
+            ->groupBy('cadre_code')->pluck('total', 'cadre_code');
 
-        $this->dispositions->applyPublishedOnly(
-            $allocationQuery,
-            $a5,
-            'allocation_a4_results.registration_id'
-        );
-
-        $allocations = $allocationQuery
-            ->get([
-                'registration_id',
-                'cadre_code',
-                'allocation_basis',
-                'merit_position',
-            ]);
-
-        $registrationIds = $allocations
-            ->pluck('registration_id')
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values();
-
-        $merits = MeritResult::query()
-            ->where('processing_run_id', $meritRunId)
-            ->whereIn('registration_id', $registrationIds)
-            ->get([
-                'registration_id',
-                'general_merit_position',
-                'technical_merit_position',
-            ])
-            ->keyBy('registration_id');
-
-        $allocationsByCadre = $allocations->groupBy(
-            fn ($row) => (int) $row->cadre_code
-        );
-
-        $rowsPerGroup = 25;
-
-        $sections = $this->a6->cadres($a5)
-            ->map(function (array $cadreRow) use ($allocationsByCadre, $merits, $rowsPerGroup): array {
-                $code = (int) $cadreRow['code'];
-                $entry = $cadreRow['entry'];
-                $capacity = $cadreRow['capacity'];
-
-                $cadreType = $entry?->cadre_type;
-                $cadreType = $cadreType instanceof \BackedEnum ? $cadreType->value : $cadreType;
-                $isTechnical = strtoupper((string) $cadreType) === 'TT';
-
-                $candidateRows = collect($allocationsByCadre->get($code, collect()))
-                    ->map(function ($allocation) use ($merits, $isTechnical): array {
-                        $merit = $merits->get((int) $allocation->registration_id);
-                        $meritPosition = $isTechnical
-                            ? $merit?->technical_merit_position
-                            : $merit?->general_merit_position;
-
-                        return [
-                            'registration_id' => (int) $allocation->registration_id,
-                            'merit_position' => $meritPosition === null ? null : (int) $meritPosition,
-                            'allocation_basis' => strtoupper((string) ($allocation->allocation_basis ?: '—')),
-                            'fallback_merit_position' => $allocation->merit_position === null
-                                ? null
-                                : (int) $allocation->merit_position,
-                        ];
-                    })
-                    ->sort(function (array $a, array $b): int {
-                        $aOrder = $a['fallback_merit_position'] ?? PHP_INT_MAX;
-                        $bOrder = $b['fallback_merit_position'] ?? PHP_INT_MAX;
-
-                        return [$aOrder, $a['registration_id']] <=> [$bOrder, $b['registration_id']];
-                    })
-                    ->values()
-                    ->map(function (array $row, int $index): array {
-                        $row['serial'] = $index + 1;
-                        unset($row['fallback_merit_position'], $row['registration_id']);
-
-                        return $row;
-                    })
-                    ->values();
-
-                $pages = $candidateRows
-                    ->chunk($rowsPerGroup * 3)
-                    ->map(function (Collection $pageRows) use ($rowsPerGroup): array {
-                        $groups = $pageRows->chunk($rowsPerGroup)->values();
-
-                        return [
-                            'groups' => collect([0, 1, 2])
-                                ->map(fn (int $index) => collect($groups->get($index, collect()))->values())
-                                ->values(),
-                        ];
-                    })
-                    ->values();
-
-                if ($pages->isEmpty()) {
-                    $pages = collect([[
-                        'groups' => collect([collect(), collect(), collect()]),
-                    ]]);
+        $cadres = $this->a6->cadres($a5)->filter(fn ($cadre) => (int) ($counts[$cadre['code']] ?? 0) > 0);
+        $rowsPerGroup = $interactive ? 17 : 25;
+        $pageSize = $interactive ? 50 : 75;
+        $pages = $cadres->sum(fn ($cadre) => (int) ceil($counts[$cadre['code']] / $pageSize));
+        $sections = LazyCollection::make(function () use ($cadres, $counts, $allocationQuery, $meritRunId, $pageSize, $rowsPerGroup) {
+            foreach ($cadres as $cadre) {
+                $query = $this->serialCandidates($allocationQuery, $cadre, $meritRunId);
+                $offset = 0;
+                foreach ($query->lazy($pageSize)->chunk($pageSize) as $rows) {
+                    yield $this->serialSection($cadre, $rows->collect(), $rowsPerGroup, $offset, (int) $counts[$cadre['code']]);
+                    $offset += $rows->count();
                 }
+            }
+        });
 
-                $headingParts = collect([
-                    (string) ($entry?->cadre_name_snapshot ?? ''),
-                    (string) ($entry?->post_name_snapshot ?? ''),
-                ])->map(fn (string $value) => trim($value))
-                    ->filter()
-                    ->unique()
-                    ->values();
-
-                $heading = $code.' - '.(string) $cadreRow['abbr'];
-                if ($headingParts->isNotEmpty()) {
-                    $heading .= ' - '.$headingParts->implode(' - ');
-                }
-
-                return [
-                    'code' => $code,
-                    'abbr' => (string) $cadreRow['abbr'],
-                    'heading' => $heading,
-                    'cadre_type' => $isTechnical ? 'TT' : 'GG',
-                    'merit_label' => $isTechnical ? 'Technical Merit Position' : 'General Merit Position',
-                    'total_post' => (int) $capacity->sanctioned_posts,
-                    'total_allocated' => $candidateRows->count(),
-                    'pages' => $pages,
-                ];
-            })
-            ->filter(fn (array $section): bool => (int) $section['total_allocated'] > 0)
-            ->values();
-
-        return [
+        $data = [
             'title' => 'Cadre-wise Serial, Merit & Allocation Basis Verification Report',
             'rows_per_group' => $rowsPerGroup,
             'sections' => $sections,
+            'totalRows' => (int) $counts->only($cadres->pluck('code')->all())->sum(),
+        ];
+        if ($interactive) {
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $remaining = $page - 1;
+            $data['sections'] = collect();
+            foreach ($cadres as $cadre) {
+                $count = (int) $counts[$cadre['code']];
+                $cadrePages = (int) ceil($count / $pageSize);
+                if ($remaining < $cadrePages) {
+                    $rows = $this->serialCandidates($allocationQuery, $cadre, $meritRunId)
+                        ->forPage($remaining + 1, $pageSize)->get();
+                    $data['sections']->push($this->serialSection($cadre, $rows, $rowsPerGroup, $remaining * $pageSize, $count));
+                    break;
+                }
+                $remaining -= $cadrePages;
+            }
+            $data['pagination'] = new LengthAwarePaginator($data['sections'], $pages, 1, $page, [
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
+            ]);
+        }
+
+        return $data;
+    }
+
+    private function serialCandidates(Builder $query, array $cadre, int $meritRunId): Builder
+    {
+        return (clone $query)->where('allocation_a4_results.cadre_code', $cadre['code'])
+            ->leftJoin('merit_results as m', function ($join) use ($meritRunId): void {
+                $join->on('m.registration_id', '=', 'allocation_a4_results.registration_id')
+                    ->where('m.processing_run_id', $meritRunId);
+            })
+            ->select('allocation_a4_results.allocation_basis', 'm.general_merit_position', 'm.technical_merit_position')
+            ->orderByRaw('CASE WHEN allocation_a4_results.merit_position IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('allocation_a4_results.merit_position')->orderBy('allocation_a4_results.registration_id');
+    }
+
+    private function serialSection(array $cadre, Collection $rows, int $rowsPerGroup, int $offset, int $count): array
+    {
+        $entry = $cadre['entry'];
+        $type = $entry?->cadre_type;
+        $technical = strtoupper((string) ($type instanceof \BackedEnum ? $type->value : $type)) === 'TT';
+        $groups = $rows->values()->map(fn ($row, $index) => [
+            'serial' => $offset + $index + 1,
+            'merit_position' => $technical ? $row->technical_merit_position : $row->general_merit_position,
+            'allocation_basis' => strtoupper((string) ($row->allocation_basis ?: '—')),
+        ])->chunk($rowsPerGroup)->values()->map(fn ($group) => $group->values());
+        $heading = collect([$cadre['code'], $cadre['abbr'], $entry?->cadre_name_snapshot, $entry?->post_name_snapshot])
+            ->map(fn ($part) => trim((string) $part))->filter()->unique()->implode(' - ');
+
+        return [
+            'code' => (int) $cadre['code'], 'abbr' => (string) $cadre['abbr'], 'heading' => $heading,
+            'cadre_type' => $technical ? 'TT' : 'GG',
+            'merit_label' => $technical ? 'Technical Merit Position' : 'General Merit Position',
+            'total_post' => (int) $cadre['capacity']->sanctioned_posts, 'total_allocated' => $count,
+            'pages' => collect([['groups' => $groups]]),
         ];
     }
 
-    /** @param array<string,mixed> $parts */
     /**
      * Verification reflects allocation truth: ACTIVE + WITHHELD, CANCELLED excluded.
      * Booklet reflects publishable truth: ACTIVE only.
@@ -839,18 +773,6 @@ final class AllocationVerificationReportService
                 ->where('ard_report.allocation_a5_run_id', $a5->id)
                 ->where('ard_report.status', AllocationResultDispositionService::CANCELLED);
         });
-    }
-
-    private function reportCacheKey(string $scope, array $parts): string
-    {
-        $database = (string) config('database.connections.exam.database', 'exam');
-        ksort($parts);
-
-        return 'reporting:allocation-verification:'.hash('sha256', json_encode([
-            'db' => $database,
-            'scope' => $scope,
-            'parts' => $parts,
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     private function requireMeritRunId(): int

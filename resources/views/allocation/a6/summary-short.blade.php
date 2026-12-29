@@ -94,6 +94,8 @@
                 </tr></tfoot>
             </table>
         </div>
+@include('components.report-pagination', ['paginator' => $rows])
+
     </div>
 </div></div>
 @endsection

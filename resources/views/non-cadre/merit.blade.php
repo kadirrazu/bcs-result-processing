@@ -13,11 +13,13 @@
         <div class="btn-list mb-3">
             <a href="{{ route('non-cadre.merit.index', ['run' => $run->id]) }}" @class(['btn', $ties ? 'btn-outline-primary' : 'btn-primary'])>All NC Merit Positions</a>
             <a href="{{ route('non-cadre.merit.index', ['run' => $run->id, 'ties' => 1]) }}" @class(['btn', $ties ? 'btn-primary' : 'btn-outline-primary'])>Tie Review</a>
+            <a class="btn btn-outline-secondary" href="{{ route('non-cadre.merit.export', ['format' => 'xlsx', 'run' => $run->id, 'ties' => (int) $ties]) }}">Export XLSX</a>
+            <a class="btn btn-outline-secondary" href="{{ route('non-cadre.merit.export', ['format' => 'dbf', 'run' => $run->id, 'ties' => (int) $ties]) }}">Export DBF</a>
         </div>
         <div class="card">
             <div class="table-responsive">
                 <table class="table table-vcenter mb-0">
-                    <thead><tr><th>NC Merit Position</th><th>Registration</th><th>Name</th><th>Tie Group</th><th>Historical Eligibility</th></tr></thead>
+                    <thead><tr><th>NC Merit Position</th><th>Registration</th><th>Name</th><th>Tie Group</th><th>Historical Eligibility</th><th>Remarks</th></tr></thead>
                     <tbody>
                         @forelse($ranks as $row)
                             <tr>
@@ -26,9 +28,10 @@
                                 <td>{{ $coded ? '********' : $row->name }}</td>
                                 <td>{{ $row->tie_group ?? '—' }}</td>
                                 <td>{{ $row->historical_excluded ? 'Excluded from NC Allocation' : '—' }}</td>
+                                <td>{{ $row->remarks ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="text-secondary text-center py-4">No candidates for this selection.</td></tr>
+                            <tr><td colspan="6" class="text-secondary text-center py-4">No candidates for this selection.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

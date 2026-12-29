@@ -1,3 +1,4 @@
+@if(!($continuation ?? false))
 <style>
 body{font-family:DejaVu Sans,sans-serif;font-size:8px}
 h2{font-size:12px;margin:0 0 4px}
@@ -14,6 +15,8 @@ h2{font-size:12px;margin:0 0 4px}
     <strong>{{ $title }}</strong> · Total Post: {{ $post->post_count }} · Allocated: {{ $post->allocated_post ?? 0 }} · Exam: {{ $examinationName }}
 </div>
 
+
+@endif
 <table class="t">
     <thead>
         <tr>
@@ -35,7 +38,7 @@ h2{font-size:12px;margin:0 0 4px}
                 $choices = json_decode((string) $r->allocation_ready_choices, true) ?: [];
             @endphp
             <tr>
-                <td class="c">{{ $i + 1 }}</td>
+                <td class="c">{{ ($rowOffset ?? 0) + $i + 1 }}</td>
                 <td class="c"><b>{{ $r->common_merit_position }}</b></td>
 
                 @if($mode === 'booklet')

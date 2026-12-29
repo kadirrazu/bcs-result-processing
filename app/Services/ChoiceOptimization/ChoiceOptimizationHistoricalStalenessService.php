@@ -7,6 +7,8 @@ use App\Models\ChoiceOptimizationProcessingState;
 
 final class ChoiceOptimizationHistoricalStalenessService
 {
+    public const SOURCE_SELECTION_CHANGED = 'Historical Previous BCS source selection changed. Re-process Historical Choice Optimization.';
+
     public function markIfProduced(string $reason, ?int $actorId = null, array $context = []): void
     {
         $state = ChoiceOptimizationProcessingState::query()

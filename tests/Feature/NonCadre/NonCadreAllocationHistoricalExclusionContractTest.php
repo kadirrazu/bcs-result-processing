@@ -25,7 +25,9 @@ final class NonCadreAllocationHistoricalExclusionContractTest extends TestCase
         $report = file_get_contents($root.'/app/Services/NonCadre/Reporting/NonCadreReportingService.php');
 
         self::assertStringContainsString("->where('match_status', 'matched')", $service);
-        self::assertStringContainsString("->where('included_in_optimization', true)->where('status', 'pulled')", $service);
+        self::assertStringContainsString("'included_in_non_cadre'", $service);
+        self::assertStringContainsString("->where('status', 'pulled')", $service);
+        self::assertStringContainsString('historicalSourceIds($run)', $service);
         self::assertStringNotContainsString("['previous_bcs']", $service);
         self::assertStringContainsString("->where('overall_status', 'PASS')->select('registration_id')", $service);
         self::assertStringContainsString("historicalSnapshotHash(\$p['historical_source_ids'])", $service);

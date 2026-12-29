@@ -4,15 +4,7 @@
 @php
     $booklet = (bool) ($booklet ?? false);
     $coded = app(\App\Services\ResultVisibility\ResultMask::class)->coded(\App\Enums\ResultVisibilityModule::CadreDisposition);
-    $candidateSearch = trim(request()->string('candidate_search')->toString());
-    if ($booklet && $coded && $candidateSearch !== '') {
-        $rows = $rows->filter(fn (array $row) => str_contains(
-            mb_strtoupper(($row['candidate_reg'] ?? '').' '.($row['candidate_name'] ?? '')),
-            mb_strtoupper($candidateSearch)
-        ));
-    }
     $routeBase = $booklet ? 'examination-reports.cadre.booklet' : 'examination-reports.cadre.verification';
-    $allocatedCadres = $rows->pluck('allocation_abbr')->filter()->unique()->sort()->values();
 @endphp
 
 @section('page-header')
@@ -26,13 +18,13 @@
     </div>
     <div class="col-auto ms-auto d-flex gap-2">
         @if($reportType === 'technical-cadre')
-            <form method="POST" action="{{ route($routeBase.'.technical.pdf',['cadreCode'=>$cadreCode]) }}">@csrf<button class="btn btn-primary" type="submit">Export PDF</button></form>
+            <form method="POST" action="{{ route($routeBase.'.technical.pdf',['cadreCode'=>$cadreCode]) }}">@csrf<button class="btn btn-primary" type="submit">Export Full PDF</button></form>
         @elseif($reportType === 'general-cadre')
-            <form method="POST" action="{{ route($routeBase.'.general-cadre.pdf',['cadreCode'=>$cadreCode]) }}">@csrf<button class="btn btn-primary" type="submit">Export PDF</button></form>
+            <form method="POST" action="{{ route($routeBase.'.general-cadre.pdf',['cadreCode'=>$cadreCode]) }}">@csrf<button class="btn btn-primary" type="submit">Export Full PDF</button></form>
         @else
-            <form method="POST" action="{{ route($routeBase.'.pdf',['type'=>$reportType]) }}">@csrf<button class="btn btn-primary" type="submit">Export PDF</button></form>
+            <form method="POST" action="{{ route($routeBase.'.pdf',['type'=>$reportType]) }}">@csrf<button class="btn btn-primary" type="submit">Export Full PDF</button></form>
         @endif
-        <button class="btn btn-outline-primary" onclick="window.print()">Print</button>
+        <button class="btn btn-outline-primary" onclick="window.print()">Print Page</button>
         <a class="btn btn-outline-secondary" href="{{ route('examination-reports.cadre.index') }}">Back</a>
     </div>
 </div>
@@ -72,65 +64,60 @@
     </div>
 
     <div class="card-body border-bottom no-print">
-        <div class="avr-filter-card">
-            <div class="row g-2">
-                @if($booklet)
-                    <div class="col-md-3">
-                        <label class="form-label mb-1">Reg / Name</label>
-                        @if($coded)
-                            <form method="GET" class="input-group input-group-sm">
-                                <input type="search" class="form-control" name="candidate_search" placeholder="Registration or candidate name">
-                                <button class="btn btn-outline-primary">Search</button>
-                                @if($candidateSearch !== '')<a class="btn btn-outline-secondary" href="{{ url()->current() }}">Reset</a>@endif
-                            </form>
-                        @else
-                            <input id="candidate-filter" type="search" class="form-control form-control-sm" placeholder="Registration or candidate name">
-                        @endif
-                    </div>
-                @endif
-                <div class="{{ $booklet ? 'col-md-2' : 'col-md-4' }}">
-                    <label class="form-label mb-1">Merit Position</label>
-                    <input id="merit-filter" type="search" inputmode="numeric" class="form-control form-control-sm" placeholder="e.g. 125">
+        <form class="row g-2 align-items-end" method="get">
+            @if($booklet)
+                <div class="col-md">
+                    <label class="form-label mb-1" for="candidate-filter">Reg / Name</label>
+                    <input id="candidate-filter" type="search" class="form-control form-control-sm" name="candidate_search" value="{{ request('candidate_search') }}" maxlength="100" @disabled($coded)>
                 </div>
-                <div class="{{ $booklet ? 'col-md-3' : 'col-md-4' }}">
-                    <label class="form-label mb-1">Allocated Cadre</label>
-                    <select id="{{ $reportType === 'quota' ? 'quota-cadre-filter' : 'cadre-filter' }}" class="form-select form-select-sm">
-                        <option value="">All Cadres</option>
-                        @foreach($allocatedCadres as $allocatedCadre)
-                            <option value="{{ strtoupper($allocatedCadre) }}">{{ $allocatedCadre }}</option>
+            @endif
+            <div class="col-md">
+                <label class="form-label mb-1" for="merit-filter">Merit Position</label>
+                <input id="merit-filter" type="number" min="1" class="form-control form-control-sm" name="merit_position" value="{{ request('merit_position') }}">
+            </div>
+            @php($cadreFilterId = $reportType === 'quota' ? 'quota-cadre-filter' : 'cadre-filter')
+            <div class="col-md">
+                <label class="form-label mb-1" for="{{ $cadreFilterId }}">Allocated Cadre</label>
+                <select id="{{ $cadreFilterId }}" class="form-select form-select-sm" name="allocated_cadre">
+                    <option value="">All Cadres</option>
+                    @foreach($allocatedCadres as $code => $label)
+                        <option value="{{ $code }}" @selected((string) request('allocated_cadre') === (string) $code)>{{ $label }}</option>
+                    @endforeach
+                    <option value="none" @selected(request('allocated_cadre') === 'none')>Not Allocated</option>
+                </select>
+            </div>
+            @if($reportType === 'quota')
+                <div class="col-md">
+                    <label class="form-label mb-1" for="quota-filter">Quota</label>
+                    <select id="quota-filter" class="form-select form-select-sm" name="quota">
+                        <option value="">All Quota</option>
+                        @foreach(['CFF', 'EM', 'PHC'] as $quota)
+                            <option @selected(request('quota') === $quota)>{{ $quota }}</option>
                         @endforeach
-                        <option value="__NONE__">Not Allocated</option>
                     </select>
                 </div>
-                @if($reportType === 'quota')
-                    <div class="{{ $booklet ? 'col-md-2' : 'col-md-2' }}">
-                        <label class="form-label mb-1">Quota</label>
-                        <select id="quota-filter" class="form-select form-select-sm">
-                            <option value="">All Quota</option>
-                            <option value="CFF">CFF</option>
-                            <option value="EM">EM</option>
-                            <option value="PHC">PHC</option>
-                        </select>
-                    </div>
-                    <div class="{{ $booklet ? 'col-md-2' : 'col-md-2' }}">
-                        <label class="form-label mb-1">Allocation Status</label>
-                        <select id="quota-outcome-filter" class="form-select form-select-sm">
-                            <option value="">All Status</option>
-                            <option value="ALLOCATED">Allocated</option>
-                            <option value="NOT_ALLOCATED">Not Allocated</option>
-                        </select>
-                    </div>
-                @endif
+                <div class="col-md">
+                    <label class="form-label mb-1" for="quota-outcome-filter">Allocation Status</label>
+                    <select id="quota-outcome-filter" class="form-select form-select-sm" name="allocation_status">
+                        <option value="">All Status</option>
+                        <option value="ALLOCATED" @selected(request('allocation_status') === 'ALLOCATED')>Allocated</option>
+                        <option value="NOT_ALLOCATED" @selected(request('allocation_status') === 'NOT_ALLOCATED')>Not Allocated</option>
+                    </select>
+                </div>
+            @endif
+            <div class="col-auto btn-list">
+                <button class="btn btn-sm btn-primary">Filter</button>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url()->current() }}">Reset</a>
             </div>
-            <div id="{{ $reportType === 'quota' ? 'quota-filter-status' : 'report-filter-status' }}" class="small text-secondary mt-2"></div>
-        </div>
+        </form>
     </div>
 
     <div class="table-responsive">
         @include('reporting.allocation-verification._verification-table', [
             'rows' => $rows,
             'reportType' => $reportType,
-            'interactive' => true,
+            'interactive' => false,
+            'rowOffset' => ($rows->firstItem() ?? 1) - 1,
             'coded' => $coded,
             'booklet' => $booklet,
         ])
@@ -154,51 +141,7 @@
             ])
         </div>
     @endif
+    @include('components.report-pagination', ['paginator' => $rows])
 </div>
 
-<script>
-(()=>{
-    const candidate=document.getElementById('candidate-filter');
-    const merit=document.getElementById('merit-filter');
-    const cadre=document.getElementById('cadre-filter')||document.getElementById('quota-cadre-filter');
-    const quota=document.getElementById('quota-filter');
-    const outcome=document.getElementById('quota-outcome-filter');
-    const status=document.getElementById('report-filter-status')||document.getElementById('quota-filter-status');
-    const rows=[...document.querySelectorAll('.allocation-report-row')];
-    const none=document.getElementById('allocation-report-no-match');
-    if(!merit||!cadre)return;
-
-    const apply=()=>{
-        const candidateQuery=(candidate?.value||'').trim().toUpperCase();
-        const meritQuery=merit.value.trim();
-        const cadreValue=cadre.value;
-        let visible=0;
-
-        rows.forEach(row=>{
-            const rowMerit=String(row.dataset.merit||'');
-            const rowCadre=String(row.dataset.cadre||'').toUpperCase();
-            const identity=(String(row.dataset.reg||'')+' '+String(row.dataset.name||'')).toUpperCase();
-            const quotas=String(row.dataset.quotas||'').split(',').filter(Boolean);
-
-            const showCandidate=candidateQuery===''||identity.includes(candidateQuery);
-            const showMerit=meritQuery===''||rowMerit===meritQuery;
-            const showCadre=cadreValue===''||(cadreValue==='__NONE__'?rowCadre==='':rowCadre===cadreValue);
-            const showQuota=!quota||quota.value===''||quotas.includes(quota.value);
-            const showOutcome=!outcome||outcome.value===''||row.dataset.outcome===outcome.value;
-            const show=showCandidate&&showMerit&&showCadre&&showQuota&&showOutcome;
-
-            row.classList.toggle('d-none',!show);
-            if(show)visible++;
-        });
-
-        if(none)none.classList.toggle('d-none',visible!==0);
-        if(status)status.textContent=visible.toLocaleString()+' candidate(s) shown';
-    };
-
-    [candidate,merit,cadre,quota,outcome].filter(Boolean).forEach(control=>{
-        control.addEventListener(control.tagName==='SELECT'?'change':'input',apply);
-    });
-    apply();
-})();
-</script>
 @endsection

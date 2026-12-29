@@ -17,7 +17,7 @@ final class AllocationA6ReadinessPerformanceHotfixContractTest extends TestCase
         // A6 keeps the lightweight A4/A5 source gate and adds a cheap metadata fail-safe
         // so stale Merit/A2 cannot leave historical Allocation publishable.
         self::assertStringContainsString('private function requireCurrentPublishingSource()', $readiness);
-        self::assertStringContainsString('private function resolveCurrentSource()', $readiness);
+        self::assertStringContainsString('private function resolveCurrentSource(bool $forNonCadre = false)', $readiness);
         self::assertStringContainsString('public function requireReady()', $readiness);
         self::assertStringContainsString('public function requireReadyStrict()', $readiness);
         self::assertSame(2, substr_count($readiness, 'return $this->requireCurrentPublishingSource();'));

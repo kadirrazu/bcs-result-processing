@@ -5,6 +5,7 @@ namespace App\Services\NonCadre\Merit;
 use App\Models\MeritProcessingRun;
 use App\Models\TabulationResult;
 use App\Services\Merit\MeritRankingService;
+use App\Services\NonCadre\NonCadreHistoricalExclusion;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -46,6 +47,7 @@ final class NonCadreMeritService
         foreach ($rows as $row) {
             $registrationId = (int) $row->registration_id;
             $position = $positions[$row->id];
+            $evidence = $historical->get($registrationId, []);
             $byRegistration[$registrationId] = $position;
             $records[] = [
                 'allocation_run_id' => $allocationRunId,
@@ -53,6 +55,7 @@ final class NonCadreMeritService
                 'position' => $position,
                 'tie_group' => $groups[$row->id] ?? null,
                 'historical_excluded' => $historical->has($registrationId),
+                'historical_exclusion_reason' => $evidence === [] ? null : NonCadreHistoricalExclusion::remark($evidence),
             ];
         }
 

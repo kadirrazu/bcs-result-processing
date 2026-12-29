@@ -70,6 +70,8 @@
                             $groupItems = $workspaceItems->filter(fn (array $item) => in_array($item['label'] ?? '', $labels, true))->values();
                             $groupActive = $groupItems->contains(fn (array $item) => request()->routeIs($item['patterns'] ?? []));
                             $activeInGroup = $groupItems->first(fn (array $item) => request()->routeIs($item['patterns'] ?? []));
+                            $sameLabel = $groupItems->count() === 1
+                                && \Illuminate\Support\Str::slug($groupItems->first()['label']) === \Illuminate\Support\Str::slug($groupLabel);
                         @endphp
 
                         @if ($groupItems->isNotEmpty())
@@ -80,14 +82,16 @@
                                         data-bs-auto-close="true"
                                         aria-expanded="false">
                                     {{ $groupLabel }}
-                                    @if ($activeInGroup)
+                                    @if ($activeInGroup && !$sameLabel)
                                         <span class="ms-1 opacity-75 d-none d-xl-inline">· {{ $activeInGroup['label'] }}</span>
                                     @endif
                                 </button>
                                 <div class="dropdown-menu shadow-sm p-2" style="min-width:18rem;">
-                                    <div class="px-2 pt-1 pb-2 small text-secondary text-uppercase fw-semibold" style="letter-spacing:.04em;">
-                                        {{ $groupLabel }}
-                                    </div>
+                                    @unless($sameLabel)
+                                        <div class="px-2 pt-1 pb-2 small text-secondary text-uppercase fw-semibold" style="letter-spacing:.04em;">
+                                            {{ $groupLabel }}
+                                        </div>
+                                    @endunless
 
                                     @foreach ($groupItems as $item)
                                         @php

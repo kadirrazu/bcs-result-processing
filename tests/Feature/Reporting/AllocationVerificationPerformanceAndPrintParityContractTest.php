@@ -6,7 +6,7 @@ use Tests\TestCase;
 
 final class AllocationVerificationPerformanceAndPrintParityContractTest extends TestCase
 {
-    public function test_verification_uses_authority_cache_shared_table_and_locked_page_formats(): void
+    public function test_verification_pages_authoritative_rows_and_preserves_shared_print_layout(): void
     {
         $service = file_get_contents(app_path('Services/Reporting/AllocationVerificationReportService.php'));
         $browser = file_get_contents(resource_path('views/reporting/allocation-verification/report.blade.php'));
@@ -17,9 +17,9 @@ final class AllocationVerificationPerformanceAndPrintParityContractTest extends 
         $serialBrowser = file_get_contents(resource_path('views/reporting/allocation-verification/cadre-serial-merit.blade.php'));
         $serialPdf = file_get_contents(resource_path('views/reports/pdf/cadre-serial-merit-verification-page.blade.php'));
 
-        self::assertStringContainsString('Cache::remember', $service);
-        self::assertStringContainsString('disposition_hash', $service);
-        self::assertStringContainsString('disposition_revision', $service);
+        self::assertStringContainsString('paginate(50)->withQueryString()', $service);
+        self::assertStringContainsString('lazy(50)->chunk(50)', $service);
+        self::assertStringContainsString('applyReportDisposition', $service);
         self::assertStringContainsString('$allocations->keys()', $service);
 
         self::assertStringContainsString("_verification-table',", $browser);

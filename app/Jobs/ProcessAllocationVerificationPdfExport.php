@@ -79,16 +79,17 @@ final class ProcessAllocationVerificationPdfExport implements ShouldQueue
                     : 'Preparing identity-free verification report rows.'
             );
 
+            $path = $files->outputPath($booklet ? 'cadre-booklet' : 'cadre-verification', (int) $run->id, 'pdf');
             if ($type === 'cadre-serial-merit') {
                 $data = $reports->buildCadreSerialMerit($a5);
-                $rowCount = (int) $data['sections']->sum('total_allocated');
+                $rowCount = (int) $data['totalRows'];
 
                 $this->update(
                     $run,
                     'running',
                     'RENDERING_PDF',
                     55,
-                    'Rendering '.number_format($rowCount).' ACTIVE allocated candidates to A4-Landscape PDF.',
+                    'Rendering '.number_format($rowCount).' ACTIVE allocated candidates to A4-Portrait PDF.',
                     $rowCount,
                     $rowCount,
                 );
@@ -101,7 +102,7 @@ final class ProcessAllocationVerificationPdfExport implements ShouldQueue
                 $data = $booklet
                     ? $reports->buildBooklet($type, $a5, $cadreCode)
                     : $reports->build($type, $a5, $cadreCode);
-                $rowCount = (int) $data['rows']->count();
+                $rowCount = (int) $data['totalRows'];
 
                 $this->update(
                     $run,
@@ -118,11 +119,13 @@ final class ProcessAllocationVerificationPdfExport implements ShouldQueue
                     (string) $exam->name,
                     $type,
                     $cadreCode,
-                    $booklet
+                    $booklet,
+                    $path,
                 );
             }
-            $path = $files->outputPath($booklet ? 'cadre-booklet' : 'cadre-verification', (int) $run->id, 'pdf');
-            File::put($path, $generated['content']);
+            if ($type === 'cadre-serial-merit') {
+                File::put($path, $generated['content']);
+            }
 
             $this->update($run, 'running', 'FINALIZING', 92, 'Hashing and finalizing generated PDF.', $rowCount, $rowCount);
 

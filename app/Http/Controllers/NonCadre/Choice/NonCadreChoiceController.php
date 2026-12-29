@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\NonCadre\Choice;
 
 use App\Http\Controllers\Controller;
+use App\Models\BachelorSubject;
 use App\Services\NonCadre\Choice\NonCadreChoiceService;
 use App\Support\Examinations\ExaminationContext;
 use Illuminate\Http\JsonResponse;
@@ -51,11 +52,80 @@ final class NonCadreChoiceController extends Controller
         $search=trim((string) $request->query('search', ''));
         $filter=(string) $request->query('filter', 'all');
         $items=$service->paginatedItems($version, $search, $filter);
+        $historyByItem = DB::connection('exam')->table('non_cadre_choice_adjustments')
+            ->whereIn('choice_item_id', $items->pluck('id'))->latest('id')->get()->groupBy('choice_item_id');
         $summary=$service->summary($version);
         $postMap=$service->postMap((int) $record->circular_version_id);
 
-        return view('non-cadre.choice.version', compact('record', 'items', 'summary', 'postMap', 'search', 'filter'));
+        return view('non-cadre.choice.version', compact('record', 'items', 'summary', 'postMap', 'search', 'filter', 'historyByItem'));
     }
+    public function adjust(int $version, Request $request, NonCadreChoiceService $service): View
+    {
+        $this->authorizeAdjustment($request);
+        $record = $service->adjustmentVersion($version);
+        $posts = $service->postMap((int) $record->circular_version_id);
+        $subjects = BachelorSubject::query()->orderBy('subject_code')->pluck('subject_name', 'subject_code');
+        $filters = ['mode' => 'candidate', 'reg' => $request->query('candidate', ''), 'posts' => [], 'subjects' => []];
+        $preview = null;
+        if ($request->boolean('preview')) {
+            $filters = $this->adjustmentFilters($request);
+            $preview = $service->exclusionPreview($record, $filters);
+        }
+
+        return view('non-cadre.choice.adjust', compact('record', 'posts', 'subjects', 'filters', 'preview'));
+    }
+
+    public function applyAdjustment(int $version, Request $request, NonCadreChoiceService $service): RedirectResponse
+    {
+        $this->authorizeAdjustment($request);
+        $filters = $this->adjustmentFilters($request);
+        $data = $request->validate([
+            'revision' => ['required', 'regex:/^[a-f0-9]{64}$/'],
+            'scope' => ['required', 'in:selected,all'],
+            'selected' => ['required_if:scope,selected', 'array', 'max:50'],
+            'selected.*' => ['integer', 'distinct', 'min:1'],
+            'reason' => ['required', 'string', 'min:3', 'max:2000'],
+            'confirm' => ['accepted'],
+        ]);
+        $count = $service->excludeChoices(
+            $version,
+            $filters,
+            $data['revision'],
+            $data['scope'] === 'selected' ? array_map('intval', $data['selected']) : null,
+            $data['reason'],
+            $request->user()->id,
+        );
+
+        return redirect()->route('non-cadre.choice.version', $version)
+            ->with('success', number_format($count).' candidate choice lists updated. Run a new NC4 Input Freeze to use these choices.');
+    }
+
+    private function authorizeAdjustment(Request $request): void
+    {
+        $user = $request->user();
+        abort_unless($user?->is_active && ($user->isAdmin() || $user->role->value === 'operator'), 403);
+    }
+
+    private function adjustmentFilters(Request $request): array
+    {
+        $filters = $request->validate([
+            'mode' => ['required', 'in:candidate,holders,subjects,except_subjects'],
+            'reg' => ['nullable', 'required_if:mode,candidate', 'string', 'max:20'],
+            'posts' => ['required', 'array', 'min:1', $request->input('mode') === 'candidate' ? 'max:100' : 'max:1'],
+            'posts.*' => ['required', 'string', 'distinct', 'max:50'],
+            'subjects' => ['required_if:mode,subjects,except_subjects', 'array', 'max:250'],
+            'subjects.*' => ['required', 'string', 'distinct', 'max:50'],
+        ]);
+
+        return [
+            'mode' => $filters['mode'],
+            'reg' => $filters['mode'] === 'candidate' ? trim($filters['reg']) : '',
+            'posts' => array_values($filters['posts']),
+            'subjects' => in_array($filters['mode'], ['subjects', 'except_subjects'], true)
+                ? array_values($filters['subjects']) : [],
+        ];
+    }
+
     public function showItem(int $item, NonCadreChoiceService $service):View
     {
         return view('non-cadre.choice.show', $service->itemDetails($item));

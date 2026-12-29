@@ -20,6 +20,7 @@ final class ChoiceOptimizationHistoricalSource extends ExaminationModel
             'no_match_count' => 'integer',
             'last_pulled_at' => 'datetime',
             'included_in_optimization' => 'boolean',
+            'included_in_non_cadre' => 'boolean',
         ];
     }
 

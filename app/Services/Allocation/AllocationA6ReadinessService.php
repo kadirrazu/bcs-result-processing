@@ -4,6 +4,8 @@ namespace App\Services\Allocation;
 
 use App\Models\AllocationA4Run;
 use App\Models\AllocationA5Run;
+use App\Models\ChoiceOptimizationProcessingState;
+use App\Services\ChoiceOptimization\ChoiceOptimizationHistoricalStalenessService;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -28,9 +30,9 @@ final class AllocationA6ReadinessService
     {
     }
     /** @return array<string,mixed> */
-    public function inspect(): array
+    public function inspect(bool $forNonCadre = false): array
     {
-        [$a5, $latestA4, $reason] = $this->resolveCurrentSource();
+        [$a5, $latestA4, $reason] = $this->resolveCurrentSource($forNonCadre);
 
         return [
             'ready' => $reason === null,
@@ -86,7 +88,7 @@ final class AllocationA6ReadinessService
     /**
      * @return array{0:?AllocationA5Run,1:?AllocationA4Run,2:?string}
      */
-    private function resolveCurrentSource(): array
+    private function resolveCurrentSource(bool $forNonCadre = false): array
     {
         // Fail closed on cheap currentness metadata before trusting historical A4/A5 rows.
         // This deliberately does NOT recompute large dataset hashes; strict hashing remains
@@ -95,15 +97,13 @@ final class AllocationA6ReadinessService
         // was missed by an older or out-of-band mutation path.
         $upstream = $this->allocationReadiness->inspectDashboard();
         if (! (bool) ($upstream['ready'] ?? false)) {
-            $failed = collect($upstream['checks'] ?? [])
-                ->filter(fn (array $check): bool => ! (bool) ($check['ready'] ?? false))
-                ->pluck('label')
-                ->filter()
-                ->values()
-                ->all();
-            $labels = $failed !== [] ? implode(', ', $failed) : 'Allocation prerequisites';
+            $failed = collect($upstream['checks'] ?? [])->reject(fn (array $check) => $check['ready']);
+            if (! ($forNonCadre && $failed->keys()->all() === ['choice_optimization']
+                && $this->onlyCadreSourceSelectionChanged($upstream['checks']['choice_validation']['dataset_hash'] ?? ''))) {
+                $labels = $failed->pluck('label')->filter()->implode(', ') ?: 'Allocation prerequisites';
 
-            return [null, null, 'Allocation publishing authority is not current: '.$labels.'. Rebuild/finalize the required upstream authority and re-run Allocation before Reporting.'];
+                return [null, null, 'Allocation publishing authority is not current: '.$labels.'. Rebuild/finalize the required upstream authority and re-run Allocation before Reporting.'];
+            }
         }
 
         $a5 = AllocationA5Run::query()
@@ -155,4 +155,18 @@ final class AllocationA6ReadinessService
 
         return [$a5, $latestA4, null];
     }
+
+    private function onlyCadreSourceSelectionChanged(string $choiceValidationHash): bool
+    {
+        $state = ChoiceOptimizationProcessingState::query()->find(1);
+
+        // NC4 relies on the actual frozen A5/A4 result. A Cadre selection edit alone does not change it.
+        return $state?->status === 'finalized'
+            && $state->is_stale
+            && $state->stale_reason === ChoiceOptimizationHistoricalStalenessService::SOURCE_SELECTION_CHANGED
+            && filled($state->dataset_hash)
+            && $choiceValidationHash !== ''
+            && hash_equals($choiceValidationHash, (string) ($state->source_snapshot['choice_validation_hash'] ?? ''));
+    }
+
 }

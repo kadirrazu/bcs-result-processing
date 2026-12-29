@@ -12,6 +12,7 @@ use App\Services\NonCadre\Reporting\NonCadreDocxSampleTemplateService;
 use App\Services\NonCadre\Reporting\NonCadreReportingService;
 use App\Services\Reporting\ReportExportFileStore;
 use App\Support\Examinations\ExaminationContext;
+use App\Support\Reporting\ReportPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,17 +56,21 @@ final class NonCadreReportingController extends Controller
     {
         $this->mode($mode);
 
-        return view('non-cadre.reporting.common', ['mode'=>$mode, 'rows'=>$s->commonMerit($mode==='booklet'), 'gate'=>$s->gate()]);
+        $run = $s->requireReady();
+
+        return view('non-cadre.reporting.common', [
+            'mode' => $mode, 'rows' => $s->commonMerit($mode === 'booklet', run: $run), 'gate' => ['run' => $run],
+        ]);
     }
     public function posts(string $mode, NonCadreReportingService $s):View
     {
         $this->mode($mode);
 
-        return view('non-cadre.reporting.posts', ['mode'=>$mode, 'posts'=>$s->posts()]);
+        return view('non-cadre.reporting.posts', ['mode'=>$mode, 'posts'=>ReportPage::of($s->posts())]);
     }
     public function serialMerit(NonCadreReportingService $s, ExaminationContext $c):View
     {
-        $data=$s->serialMeritReport();
+        $data = $s->serialMeritReport(interactive: true);
 
         return view('non-cadre.reporting.serial-merit', [...$data, 'examination'=>$c->current()]);
     }
@@ -73,13 +78,21 @@ final class NonCadreReportingController extends Controller
     {
         $this->mode($mode);
 
-        return view('non-cadre.reporting.post', ['meritLabel'=>NonCadreMeritService::allocationLabel($s->requireReady()), 'mode'=>$mode, 'allocatedOnly'=>false, ...$s->postReport($postCode, $mode==='booklet')]);
+        $report = $s->postReport($postCode, $mode === 'booklet');
+
+        return view('non-cadre.reporting.post', [
+            ...$report, 'meritLabel' => NonCadreMeritService::allocationLabel($report['run']), 'mode' => $mode, 'allocatedOnly' => false,
+        ]);
     }
     public function postAllocated(string $mode, string $postCode, NonCadreReportingService $s):View
     {
         $this->mode($mode);
 
-        return view('non-cadre.reporting.post', ['meritLabel'=>NonCadreMeritService::allocationLabel($s->requireReady()), 'mode'=>$mode, 'allocatedOnly'=>true, ...$s->postAllocatedReport($postCode, $mode==='booklet')]);
+        $report = $s->postAllocatedReport($postCode, $mode === 'booklet');
+
+        return view('non-cadre.reporting.post', [
+            ...$report, 'meritLabel' => NonCadreMeritService::allocationLabel($report['run']), 'mode' => $mode, 'allocatedOnly' => true,
+        ]);
     }
     public function docx(NonCadreReportingService $s, ExaminationContext $c):View
     {

@@ -18,7 +18,7 @@ final class NonCadreReadinessService
     /** @return array<string,mixed> */
     public function inspect(): array
     {
-        $allocation = $this->allocationReadiness->inspect();
+        $allocation = $this->allocationReadiness->inspect(forNonCadre: true);
         $ready = (bool) ($allocation['ready'] ?? false);
 
         return [

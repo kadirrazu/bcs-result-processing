@@ -1,10 +1,5 @@
-<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
+@if(($rowOffset ?? 0) === 0)
 @include('reporting.allocation-verification._verification-table-style')
-</head>
-<body>
 <div class="report-head">
 <div><strong>Exam Name:</strong> {{ $examinationName }}</div>
 <div><strong>Report Title:</strong> {{ $title }}</div>
@@ -20,16 +15,19 @@
     'quotaSummary' => $quotaSummary ?? null,
 ])
 </div>
+@endif
 
 @include('reporting.allocation-verification._verification-table', [
     'rows' => $rows,
     'reportType' => ($quotaSummary ?? null) ? 'quota' : ($reportType ?? ''),
     'interactive' => false,
+    'rowOffset' => $rowOffset ?? 0,
     'coded' => $coded ?? false,
     'booklet' => (bool) ($booklet ?? false),
 ])
 
 
+@if($lastBatch ?? true)
 @include('reports.pdf._technical-cadre-summary', [
     'summary' => $summary,
     'cadre' => $cadre,
@@ -43,5 +41,4 @@
 ])
 </div>
 @endif
-</body>
-</html>
+@endif

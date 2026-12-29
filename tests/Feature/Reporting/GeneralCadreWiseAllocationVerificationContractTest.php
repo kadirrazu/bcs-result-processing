@@ -20,7 +20,7 @@ final class GeneralCadreWiseAllocationVerificationContractTest extends TestCase
         self::assertStringContainsString('applyPublishedOnly', $service);
         self::assertStringContainsString("elseif (\$type === 'general-cadre')", $service);
         self::assertStringContainsString("'general-cadre' => \$merit->general_merit_position", $service);
-        self::assertStringContainsString("['general-cadre', 'technical-cadre']", $service);
+        self::assertStringContainsString("whereJsonContains('choice_codes', \$cadreCode)", $service);
 
         self::assertStringContainsString('public function generalCadre(', $controller);
         self::assertStringContainsString('public function queueGeneralCadrePdf(', $controller);

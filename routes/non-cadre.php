@@ -6,6 +6,7 @@ use App\Http\Controllers\NonCadre\NonCadreMeritController;
 use App\Http\Controllers\NonCadre\Circular\NonCadreCircularController;
 use App\Http\Controllers\NonCadre\Choice\NonCadreChoiceController;
 use App\Http\Controllers\NonCadre\Allocation\NonCadreAllocationController;
+use App\Http\Controllers\NonCadre\Allocation\NonCadreHistoricalSourceController;
 use App\Http\Controllers\NonCadre\NonCadreController;
 use App\Http\Controllers\NonCadre\Reporting\NonCadreReportingController;
 use App\Http\Controllers\NonCadre\SeatBreakup\NonCadreSeatBreakupController;
@@ -17,6 +18,8 @@ Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnect
     ->prefix('non-cadre')->name('non-cadre.')->group(function (): void {
         Route::get('/', [NonCadreController::class, 'index'])->name('index');
         Route::get('/merit', NonCadreMeritController::class)->name('merit.index');
+        Route::get('/merit/export/{format}', [NonCadreMeritController::class, 'export'])
+            ->whereIn('format', ['xlsx', 'dbf'])->name('merit.export');
         Route::get('/merit/settings', [MeritRankingSettingsController::class, 'show'])->name('merit.settings');
         Route::put('/merit/settings', [MeritRankingSettingsController::class, 'update'])->name('merit.settings.update');
         Route::prefix('circular')->name('circular.')->group(function (): void {
@@ -44,15 +47,20 @@ Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnect
             Route::post('/upload', [NonCadreChoiceController::class, 'upload'])->name('upload');
             Route::get('/version/{version}', [NonCadreChoiceController::class, 'version'])->name('version');
             Route::get('/version/{version}/progress', [NonCadreChoiceController::class, 'progress'])->name('progress');
+            Route::get('/version/{version}/adjust', [NonCadreChoiceController::class, 'adjust'])->name('adjust');
+            Route::post('/version/{version}/adjust', [NonCadreChoiceController::class, 'applyAdjustment'])->name('adjust.apply');
             Route::post('/version/{version}/finalize', [NonCadreChoiceController::class, 'finalize'])->name('finalize');
             Route::get('/item/{item}', [NonCadreChoiceController::class, 'showItem'])->name('item.show');
             Route::post('/item/{item}/choice/{code}', [NonCadreChoiceController::class, 'toggle'])->name('item.toggle');
         });
         Route::prefix('allocation')->name('allocation.')->group(function (): void {
             Route::get('/', [NonCadreAllocationController::class, 'index'])->name('index');
+            Route::get('/historical-sources', [NonCadreHistoricalSourceController::class, 'index'])->name('historical-sources');
+            Route::post('/historical-sources', [NonCadreHistoricalSourceController::class, 'update'])->name('historical-sources.update');
             Route::post('/freeze', [NonCadreAllocationController::class, 'freeze'])->name('freeze');
             Route::get('/run/{run}', [NonCadreAllocationController::class, 'run'])->name('run');
             Route::get('/run/{run}/progress', [NonCadreAllocationController::class, 'progress'])->name('progress');
+            Route::post('/run/{run}/retry', [NonCadreAllocationController::class, 'retry'])->name('retry');
             Route::post('/run/{run}/phase-1', [NonCadreAllocationController::class, 'phase1'])->name('phase1');
             Route::post('/run/{run}/phase-2', [NonCadreAllocationController::class, 'phase2'])->name('phase2');
             Route::post('/run/{run}/review/{review}', [NonCadreAllocationController::class, 'review'])->name('review');

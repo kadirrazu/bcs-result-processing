@@ -34,7 +34,9 @@ final class NonCadreAllocationController extends Controller
     {
         $filters=$request->only(['search', 'post_code', 'basis', 'movement', 'allocation']);
 
-        return view('non-cadre.allocation.run', ['run'=>$s->run($run), 'results'=>$s->results($run, $filters), 'checks'=>$s->checks($run), 'reviews'=>$s->reviews($run), 'summary'=>$s->allocationSummary($run), 'postSummary'=>$s->postWiseSummary($run), 'population'=>$s->populationBreakdown($run), 'filters'=>$filters]);
+        $record = $s->run($run);
+
+        return view('non-cadre.allocation.run', ['run'=>$record, 'nextStage'=>$s->nextStage($record), 'retryStage'=>$s->retryableStage($record), 'results'=>$s->results($run, $filters), 'checks'=>$s->checks($run), 'reviews'=>$s->reviews($run), 'summary'=>$s->allocationSummary($run), 'postSummary'=>$s->postWiseSummary($run), 'population'=>$s->populationBreakdown($run), 'filters'=>$filters]);
     }
     public function progress(int $run, NonCadreAllocationService $s):JsonResponse
     {
@@ -52,13 +54,25 @@ final class NonCadreAllocationController extends Controller
     {
         return $this->queue($run, 'VALIDATION', 'NC4.4 Allocation Validation queued.', $r, $s, $context);
     }
+    public function retry(int $run, Request $request, NonCadreAllocationService $service, ExaminationContext $context): RedirectResponse
+    {
+        $data = $request->validate(['stage' => ['required', 'in:INPUT_FREEZE,PHASE1,PHASE2,VALIDATION,RECOMPUTE']]);
+        $exam = $context->current();
+        abort_if(! $exam, 409);
+        $service->queueStage($run, $data['stage'], retry: true);
+        ProcessNonCadreAllocationStage::dispatch((int) $exam->id, $run, $data['stage'], $request->user()?->id);
+
+        return back()->with('success', 'The selected NC4 stage was queued again for this version.');
+    }
     public function review(int $run, int $review, Request $r, NonCadreAllocationService $s, ExaminationContext $context):RedirectResponse
     {
         $d=$r->validate(['decision'=>['required', 'in:APPROVED,REJECTED'], 'reason'=>['required', 'string', 'max:2000']]);
         $exam=$context->current();
         abort_if(! $exam, 409);
-        $s->review($run, $review, $d['decision'], $d['reason'], $r->user()?->id);
-        $s->queueStage($run, 'RECOMPUTE');
+        \Illuminate\Support\Facades\DB::connection('exam')->transaction(function () use ($run, $review, $d, $r, $s): void {
+            $s->queueStage($run, 'RECOMPUTE');
+            $s->review($run, $review, $d['decision'], $d['reason'], $r->user()?->id);
+        });
         ProcessNonCadreAllocationStage::dispatch((int) $exam->id, $run, 'RECOMPUTE', $r->user()?->id);
 
         return back()->with('success', 'Special Requirement decision saved. Phase-1 + Phase-2 recalculation queued.');
