@@ -25,17 +25,26 @@ final class ResearchStatisticsPdfReport
         $showSerial = count($rows) > 1;
         $hasCadre = (bool) ($report['has_cadre'] ?? false);
         $columnCount = count($genderNames) + 2 + (int) $showSerial + (int) $hasCadre;
-        $orientation = $style['orientation_by_report'][$report['key']]
-            ?? ($columnCount >= $style['landscape_from_columns'] ? 'L' : 'P');
+        $orientation = $this->orientation($report, $genderNames);
 
-        $footerHeight = max($style['footer_height_mm'], max($style['footer_size_pt'], $style['footer_credit_size_pt']) * $style['line_height'] * 25.4 / 72);
+        $footerLine = $style['footer_size_pt'] * $style['line_height'] * 25.4 / 72;
+        $footerHeight = max(
+            $style['footer_height_mm'],
+            $footerLine + $style['footer_row_gap_mm'] + $style['footer_separator_width_mm'],
+        );
+
+        $signatureMargin = max($margins['bottom'], $style['footer_offset_mm'] + $footerHeight + $style['signature_space_mm']);
+
+        $noteLineHeight = $style['end_note_size_pt'] * $style['line_height'] * 25.4 / 72;
+        $noteReserve = max($style['end_note_reserve_mm'], $noteLineHeight);
+        $endNoteMargin = $signatureMargin + $style['end_note_gap_mm'] + $noteReserve;
 
         $mpdf = new Mpdf($fonts + [
             'mode' => 'utf-8',
             'format' => $style['paper'],
             'orientation' => $orientation,
             'margin_top' => $margins['top'],
-            'margin_bottom' => max($margins['bottom'], $style['footer_offset_mm'] + $footerHeight + $style['signature_space_mm']),
+            'margin_bottom' => $endNoteMargin,
             'margin_left' => $margins['left'],
             'margin_right' => $margins['right'],
             'margin_header' => $margins['top'],
@@ -53,24 +62,44 @@ final class ResearchStatisticsPdfReport
         $width = $mpdf->w - $margins['left'] - $margins['right'];
         $metadata = [
             'Exam Title' => $examinationName,
-            'Report Title' => $report['title'],
-            'Report Generated On' => $generatedAt->format($style['generated_at_format']),
-            'Report ID' => $identity,
         ];
-        if ($report['age_date'] ?? null) {
-            $metadata['Age as of'] = $report['age_date'];
-        }
         $mpdf->SetFont($style['header_font'], 'B', $style['header_size_pt']);
+        $fieldLabels = array_keys($metadata);
         $fieldWidth = $style['metadata_label_width_mm'] ?? max(array_map(
-            fn (string $label): float => $mpdf->GetStringWidth($label), array_keys($metadata),
+            fn (string $label): float => $mpdf->GetStringWidth($label), $fieldLabels,
         )) + 2 * $style['metadata_cell_padding_horizontal_mm'] + 1;
 
         $mpdf->WriteHTML(view('reports.pdf.research-statistics-style', compact('style'))->render(), HTMLParserMode::HEADER_CSS);
         $mpdf->SetHTMLHeader(view('reports.pdf.research-statistics-header', compact('metadata', 'fieldWidth', 'style', 'group'))->render());
-        $mpdf->SetHTMLFooter(view('reports.pdf.research-statistics-footer', compact('style'))->render());
+        $generatedOn = $generatedAt->format($style['generated_at_format']);
+        $footerHtml = view('reports.pdf.research-statistics-print-footer', [
+            'style' => $style,
+            'reportId' => $identity,
+            'generatedOn' => $generatedOn,
+            'letterSpacing' => $this->footerLetterSpacing($mpdf, $style, $width, $identity, $generatedOn, count($rows)),
+        ])->render();
+        $mpdf->SetHTMLFooter($footerHtml, 'O');
+        $mpdf->SetHTMLFooter($footerHtml, 'E');
+
+        $title = (string) $report['title'];
+        $mpdf->WriteHTML(view('reports.pdf.research-statistics-caption', [
+            'title' => $title,
+            'ending' => false,
+            'ageDate' => $report['age_date'] ?? null,
+            'style' => $style,
+        ])->render(), HTMLParserMode::HTML_BODY);
+        $mpdf->Ln((float) $style['title_table_gap_mm']);
 
         $mpdf->SetFont($style['body_font'], 'B', $style['body_size_pt']);
         $widths = $this->widths($mpdf, $report, $genderNames, $style['table'], $width, $showSerial, $hasCadre);
+        // Most reports need just one 8 pt line after the last table. Allow for longer translated titles.
+        $mpdf->SetFont($style['body_font'], 'B', $style['end_note_size_pt']);
+        $noteLines = max(1, (int) ceil($mpdf->GetStringWidth('End of the Report: '.$title) / ($width - 1)));
+        $wrappedMargin = $signatureMargin + $style['end_note_gap_mm'] + max($noteReserve, $noteLines * $noteLineHeight);
+        if ($wrappedMargin > $endNoteMargin) {
+            $mpdf->SetAutoPageBreak(true, $wrappedMargin);
+        }
+
         $sections = $report['data']['sections'] ?? [];
         $grouped = $sections !== [];
         $tables = $sections ?: [['title' => null, 'rows' => $rows, 'total' => $report['data']['total']]];
@@ -80,8 +109,11 @@ final class ResearchStatisticsPdfReport
             $sectionTitle = $table['title'];
             $offset = 0;
             foreach ($batches as $index => $batch) {
-                if ($index > 0 || $tableIndex > 0) {
+                if ($index > 0) {
                     $mpdf->AddPage($orientation);
+                } elseif ($tableIndex > 0) {
+                    $gap = (float) $style['table']['section_gap_mm'];
+                    $mpdf->WriteHTML('<div style="font-size:1pt;line-height:'.$gap.'mm">&nbsp;</div>', HTMLParserMode::HTML_BODY);
                 }
                 $lastBatch = $index === array_key_last($batches);
                 $showTotal = $lastBatch && $rows !== []
@@ -98,11 +130,44 @@ final class ResearchStatisticsPdfReport
             }
         }
 
+        if ($mpdf->page > 1) {
+            $mpdf->SetAutoPageBreak(true, $signatureMargin);
+            $mpdf->Ln((float) $style['end_note_gap_mm']);
+            $mpdf->WriteHTML(view('reports.pdf.research-statistics-caption', [
+                'title' => $title, 'ending' => true, 'style' => $style,
+            ])->render(), HTMLParserMode::HTML_BODY);
+        }
+
         return [
             'content' => $mpdf->Output('', Destination::STRING_RETURN),
             'filename' => 'research-statistics-'.Str::slug($report['key']).'-'.$generatedAt->format('Ymd-His').'.pdf',
             'identity' => $identity,
         ];
+    }
+
+    /** Fit a one-line footer without reducing the configured point size. */
+    private function footerLetterSpacing(Mpdf $pdf, array $style, float $width, string $id, string $date, int $rows): float
+    {
+        $pageNumber = str_repeat('9', strlen((string) max(1, $rows)));
+        $pageLabel = str_replace(['{PAGENO}', '{nbpg}'], $pageNumber, $style['page_label']);
+        $text = $style['credit_prefix'].' '.$style['credit_team'].', Report ID: '.$id.', Generated On: '.$date.', '.$pageLabel;
+        $pdf->SetFont($style['footer_font'], 'B', $style['footer_size_pt']);
+        $requiredMm = $pdf->GetStringWidth($text);
+        $gaps = max(1, mb_strlen($text) - 1);
+
+        return round(min(0, ($width - 1 - $requiredMm) * 72 / 25.4 / $gaps), 3);
+    }
+
+    /** Use the displayed columns for both browser printing and PDF export. */
+    public function orientation(array $report, array $genderNames): string
+    {
+        $style = config('statistics-report-settings.pdf');
+        $columns = count($genderNames) + 2
+            + (int) (count($report['data']['rows']) > 1)
+            + (int) ($report['has_cadre'] ?? false);
+
+        return $style['orientation_by_report'][$report['key']]
+            ?? ($columns >= $style['landscape_from_columns'] ? 'L' : 'P');
     }
 
     /** Size numeric columns from the widest displayed number, leaving the label columns to wrap. */

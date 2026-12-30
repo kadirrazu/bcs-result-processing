@@ -36,7 +36,7 @@ final class ResearchStatisticsPdfTest extends TestCase
             'total' => 3, 'genders' => ['Male' => 2, 'Female' => 1],
         ], range(1, 20));
         $report['data']['total'] = ['total' => 60, 'genders' => ['Male' => 40, 'Female' => 20]];
-        $pdf = $renderer->generate($report, 'Test Examination', ['Male', 'Female', 'Third Gender', 'Unknown / Unmapped Gender']);
+        $pdf = $renderer->generate($report, 'Test Examination', ['Male', 'Female', 'Third Gender', 'Unknown / Unmapped Gender', 'Other', 'Unspecified']);
 
         self::assertMatchesRegularExpression('/\/MediaBox \[0 0 841\.89\d* 595\.28\d*\]/', $pdf['content']);
         self::assertMatchesRegularExpression('/\/Count (?:[2-9]|\d{2,})\b/', $pdf['content']);

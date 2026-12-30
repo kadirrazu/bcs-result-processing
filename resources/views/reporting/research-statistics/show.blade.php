@@ -9,6 +9,7 @@
         </div>
         <div class="col-auto d-flex gap-2">
             <a href="{{ route('examination-reports.research-statistics.index') }}" class="btn btn-outline-secondary">Back to Statistics</a>
+            <button type="button" class="btn btn-outline-primary" onclick="window.print()">Print Report</button>
             <a href="{{ route('examination-reports.research-statistics.pdf', $report['key']) }}" class="btn btn-primary">Export PDF</a>
         </div>
     </div>
@@ -18,6 +19,21 @@
     <style>
         .rs-web-table thead th { text-align: center; vertical-align: middle; }
         .rs-web-table tbody td, .rs-web-table tfoot td { padding-block: 0.75rem; }
+        @media print {
+            @page { size: A4 {{ $printOrientation }}; margin: 12.7mm; }
+            .page > :not(.page-wrapper), .page-wrapper > :not(.page-body),
+            .page-body > .container-xl > :not(.rs-print-report) { display: none !important; }
+            .page, .page-wrapper, .page-body, .page-body > .container-xl {
+                display: block !important; max-width: none; margin: 0 !important; padding: 0 !important;
+            }
+            .rs-print-report { display: block; border: 0; color: #000; }
+            .rs-print-report .table-responsive { overflow: visible; }
+            .rs-print-report th, .rs-print-report td { border: 1px solid #777 !important; color: #000 !important; }
+            .rs-print-report thead { display: table-header-group; }
+            .rs-print-report tfoot { display: table-row-group; }
+            .rs-print-report tr { break-inside: avoid; }
+            .rs-print-report .card-header { break-after: avoid; }
+        }
     </style>
 @endpush
 
@@ -25,8 +41,13 @@
     @php
         $group = config('statistics-report-settings.groups.'.$report['category']);
     @endphp
-    <div class="card">
-        <div class="card-header d-flex flex-wrap align-items-center gap-3">
+    <div class="card rs-print-report">
+        <div class="d-none d-print-block mb-3">
+            <div>{{ $examination->name }}</div>
+            <h2>{{ $report['title'] }}</h2>
+            @if($report['age_date'])<div>Age calculated on {{ $report['age_date'] }}</div>@endif
+        </div>
+        <div class="d-print-none card-header d-flex flex-wrap align-items-center gap-3">
             <div>
                 <div class="text-secondary small">Total candidates</div>
                 <div class="h2 mb-0">{{ number_format($report['data']['total']['total'] ?? 0) }}</div>
