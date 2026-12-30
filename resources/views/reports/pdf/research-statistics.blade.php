@@ -1,21 +1,53 @@
-<style>
-body{font-family:{{ $theme->string('fonts.english_family') }},sans-serif;font-size:8.5pt;color:{{ $theme->string('colors.text') }}}
-table{width:100%;border-collapse:collapse}
-th,td{border:.2mm solid #cfd6df;padding:2mm 1.5mm;vertical-align:middle}
-thead th{background:#f2f4f7;text-align:center;font-weight:bold}
-td.num,td.serial{text-align:center}
-td.serial{width:11mm}
-tfoot td{font-weight:bold;background:#f8fafc}
-</style>
-@php($showSerial = count($report['data']['rows']) > 1)
-<table>
-<thead><tr>@if($showSerial)<th style="width:11mm">Serial</th>@endif<th>{{ $report['ranked_top_10'] ? 'Institution' : 'Category' }}</th><th>Total</th>@foreach($genderNames as $gender)<th>{{ $gender }}</th>@endforeach</tr></thead>
-<tbody>
-@forelse($report['data']['rows'] as $i=>$row)
-<tr>@if($showSerial)<td class="serial">{{ $i+1 }}</td>@endif<td>{{ $row['label'] }}</td><td class="num">{{ number_format($row['total']) }}</td>@foreach($genderNames as $gender)<td class="num">{{ number_format($row['genders'][$gender] ?? 0) }}</td>@endforeach</tr>
-@empty<tr><td colspan="{{ count($genderNames)+2+($showSerial?1:0) }}" style="text-align:center">No data available.</td></tr>@endforelse
-</tbody>
-@if(count($report['data']['rows']) > 1)
-<tfoot><tr>@if($showSerial)<td></td>@endif<td>{{ $report['ranked_top_10'] ? 'Total — Top 10 Institutions' : 'Total' }}</td><td class="num">{{ number_format($report['data']['total']['total'] ?? 0) }}</td>@foreach($genderNames as $gender)<td class="num">{{ number_format($report['data']['total']['genders'][$gender] ?? 0) }}</td>@endforeach</tr></tfoot>
-@endif
+<table class="rs-table" autosize="1">
+    <thead>
+        @if($sectionTitle)
+            <tr><th colspan="{{ $columnCount }}" class="section-title">{{ $sectionTitle }}</th></tr>
+        @endif
+        <tr>
+            @if($showSerial)<th class="serial" style="width:{{ $widths['serial'] }}mm">Sl. No.</th>@endif
+            @if($hasCadre)<th style="width:{{ $widths['cadre'] }}mm">Cadre</th>@endif
+            <th style="width:{{ $widths['label'] }}mm">{{ $report['label_heading'] ?? 'Category' }}</th>
+            @foreach($genderNames as $gender)
+                <th class="num" style="width:{{ $widths['numeric'][$gender] }}mm">{{ $gender }}</th>
+            @endforeach
+            <th class="num" style="width:{{ $widths['numeric']['total'] }}mm">Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($batch as $i => $row)
+            <tr>
+                @if($showSerial)<td class="serial">{{ $offset + $i + 1 }}</td>@endif
+                @if($hasCadre)<td>{{ $row['cadre'] }}</td>@endif
+                <td>{{ $row['label'] }}</td>
+                @foreach($genderNames as $gender)
+                    <td class="num">{{ number_format($row['genders'][$gender] ?? 0) }}</td>
+                @endforeach
+                <td class="num total-value">{{ number_format($row['total']) }}</td>
+            </tr>
+        @empty
+            <tr><td colspan="{{ $columnCount }}" style="text-align:center">No data available.</td></tr>
+        @endforelse
+        {{-- Keep a single grand total at the end of the report. Table headings repeat on every page. --}}
+        @if($showTotal)
+            <tr class="total">
+                @if($showSerial)<td></td>@endif
+                @if($hasCadre)<td></td>@endif
+                <td>{{ $sectionTitle ? 'Cadre Total' : ($report['ranked_top_10'] ? 'Total — Top 10 Institutions' : 'Total') }}</td>
+                @foreach($genderNames as $gender)
+                    <td class="num">{{ number_format($tableTotal['genders'][$gender] ?? 0) }}</td>
+                @endforeach
+                <td class="num">{{ number_format($tableTotal['total'] ?? 0) }}</td>
+            </tr>
+        @endif
+        @if($grandTotal)
+            <tr class="total">
+                @if($showSerial)<td></td>@endif
+                <td>Grand Total</td>
+                @foreach($genderNames as $gender)
+                    <td class="num">{{ number_format($grandTotal['genders'][$gender] ?? 0) }}</td>
+                @endforeach
+                <td class="num">{{ number_format($grandTotal['total']) }}</td>
+            </tr>
+        @endif
+    </tbody>
 </table>

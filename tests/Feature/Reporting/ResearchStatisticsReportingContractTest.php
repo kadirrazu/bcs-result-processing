@@ -32,15 +32,41 @@ final class ResearchStatisticsReportingContractTest extends TestCase
         $this->assertStringContainsString("route('examination-reports.research-statistics.pdf'", $show);
         $this->assertStringContainsString('ResearchStatisticsPdfReport', $controller);
         $this->assertStringContainsString('Str::random(10)', $pdf);
-        $this->assertStringContainsString('REPORT ID:', $pdf);
-        $this->assertStringContainsString('REPORT GENERATED ON:', $pdf);
-        $this->assertStringContainsString('Page {PAGENO} of {nbpg}', $pdf);
+        $header = file_get_contents(resource_path('views/reports/pdf/research-statistics-header.blade.php'));
+        $this->assertStringContainsString('Report ID', $pdf);
+        $this->assertStringContainsString('Report Generated On', $pdf);
+        $this->assertSame('Page {PAGENO} of {nbpg}', config('statistics-report-settings.pdf.page_label'));
+        $this->assertStringContainsString('recommended-cadre-subject', $service);
+        $this->assertStringContainsString('recommended-cadre-division', $service);
+        $this->assertStringContainsString('recommended-cadre-district', $service);
+        $this->assertStringContainsString('a5stats.cadre_code', $service);
         $this->assertStringContainsString('Total — Top 10 Institutions', $pdfView);
         $table=file_get_contents(resource_path('views/reporting/research-statistics/_statistics-table.blade.php'));
-        $this->assertStringContainsString('Serial', $table);
-        $this->assertStringContainsString('text-center align-middle', $table);
+        $this->assertStringContainsString('Sl. No.', $table);
+        $this->assertStringContainsString('text-end align-middle', $table);
+        $this->assertStringContainsString('table-bordered', $table);
         $this->assertStringContainsString('<tfoot>', $table);
-        $this->assertStringContainsString('<tfoot>', $pdfView);
-        $this->assertStringContainsString('td.num,td.serial{text-align:center}', $pdfView);
+        $this->assertStringContainsString('rs-metadata', $header);
+        foreach (['header', 'body', 'footer'] as $section) {
+            $this->assertSame('arial', config("statistics-report-settings.pdf.{$section}_font"));
+            $this->assertSame(10, config("statistics-report-settings.pdf.{$section}_size_pt"));
+        }
+        $this->assertSame(1.15, config('statistics-report-settings.pdf.line_height'));
+        $this->assertSame(6.35, config('statistics-report-settings.pdf.footer_offset_mm'));
+        $this->assertSame(
+            ['Eligible Applicant', 'Preliminary Passed', 'Written Passed', 'Recommended'],
+            array_column(config('statistics-report-settings.groups'), 'label'),
+        );
+        $this->assertSame(8, config('statistics-report-settings.pdf.badge_size_pt'));
+        $this->assertTrue(config('statistics-report-settings.pdf.metadata_values_uppercase'));
+        $this->assertFalse(config('statistics-report-settings.pdf.badge_wrap'));
+        $this->assertStringContainsString('total-value', $pdfView);
+        $this->assertStringContainsString('<thead>', $pdfView);
+        $this->assertStringContainsString('class="total"', $pdfView);
+        $this->assertSame(25.4, config('statistics-report-settings.pdf.signature_space_mm'));
+        $this->assertSame(
+            ['top' => 12.7, 'right' => 12.7, 'bottom' => 12.7, 'left' => 12.7],
+            config('statistics-report-settings.pdf.margins_mm'),
+        );
     }
 }

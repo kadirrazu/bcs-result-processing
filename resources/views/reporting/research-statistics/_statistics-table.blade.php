@@ -4,39 +4,51 @@
     $rows = $data['rows'] ?? [];
     $total = $data['total'] ?? null;
     $showSerial = count($rows) > 1;
-    $numericColumns = 1 + count($genderNames);
+    $labelHeading = $labelHeading ?? ($rankedTop10 ? 'Institution' : 'Category');
+    $hasCadre = (bool) ($hasCadre ?? false);
 @endphp
 @if(!$embedded)<div class="card mb-3"><div class="card-header"><h3 class="card-title">{{ $title }}</h3></div>@endif
 <div class="table-responsive">
-<table class="table table-vcenter table-striped mb-0">
+<table class="table table-vcenter table-bordered table-striped rs-web-table mb-0">
     <thead>
-        <tr class="fw-bold">
-            @if($showSerial)<th class="text-center align-middle" style="width:70px">Serial</th>@endif
-            <th class="fw-bold align-middle">{{ $rankedTop10 ? 'Institution' : 'Category' }}</th>
-            <th class="text-center align-middle fw-bold">Total</th>
-            @foreach($genderNames as $gender)<th class="text-center align-middle fw-bold">{{ $gender }}</th>@endforeach
+        <tr class="text-center align-middle fw-bold">
+            @if($showSerial)<th scope="col" style="width:70px">Sl. No.</th>@endif
+            @if($hasCadre)<th scope="col">Cadre</th>@endif
+            <th scope="col">{{ $labelHeading }}</th>
+            @foreach($genderNames as $gender)<th scope="col">{{ $gender }}</th>@endforeach
+            <th scope="col">Total</th>
         </tr>
     </thead>
     <tbody>
         @forelse($rows as $i=>$row)
             <tr>
                 @if($showSerial)<td class="text-center align-middle">{{ $i+1 }}</td>@endif
+                @if($hasCadre)<td class="align-middle">{{ $row['cadre'] }}</td>@endif
                 <td class="align-middle">{{ $row['label'] }}</td>
-                <td class="text-center align-middle fw-semibold">{{ number_format($row['total']) }}</td>
-                @foreach($genderNames as $gender)<td class="text-center align-middle">{{ number_format($row['genders'][$gender] ?? 0) }}</td>@endforeach
+                @foreach($genderNames as $gender)<td class="text-end align-middle">{{ number_format($row['genders'][$gender] ?? 0) }}</td>@endforeach
+                <td class="text-end align-middle fw-bold">{{ number_format($row['total']) }}</td>
             </tr>
         @empty
-            <tr><td colspan="{{ count($genderNames)+2+($showSerial?1:0) }}" class="text-center text-secondary py-4">No data available.</td></tr>
+            <tr><td colspan="{{ count($genderNames) + 2 + (int) $showSerial + (int) $hasCadre }}" class="text-center text-secondary py-4">No data available.</td></tr>
         @endforelse
     </tbody>
-    @if($total && count($rows)>1)
+    @if($total && $rows !== [] && ($showSerial || $labelHeading !== 'Category'))
         <tfoot>
             <tr class="fw-bold bg-light">
-                @if($showSerial)<td class="text-center align-middle fw-bold"></td>@endif
-                <td class="align-middle fw-bold">{{ $rankedTop10 ? 'Total — Top 10 Institutions' : 'Total' }}</td>
-                <td class="text-center align-middle fw-bold">{{ number_format($total['total']) }}</td>
-                @foreach($genderNames as $gender)<td class="text-center align-middle fw-bold">{{ number_format($total['genders'][$gender] ?? 0) }}</td>@endforeach
+                @if($showSerial)<td class="text-end align-middle fw-bold"></td>@endif
+                @if($hasCadre)<td></td>@endif
+                <td class="align-middle fw-bold">{{ $totalLabel ?? ($rankedTop10 ? 'Total — Top 10 Institutions' : 'Total') }}</td>
+                @foreach($genderNames as $gender)<td class="text-end align-middle fw-bold">{{ number_format($total['genders'][$gender] ?? 0) }}</td>@endforeach
+                <td class="text-end align-middle fw-bold">{{ number_format($total['total']) }}</td>
             </tr>
+            @if($grandTotal ?? null)
+                <tr class="fw-bold bg-light">
+                    @if($showSerial)<td></td>@endif
+                    <td>Grand Total</td>
+                    @foreach($genderNames as $gender)<td class="text-end align-middle">{{ number_format($grandTotal['genders'][$gender] ?? 0) }}</td>@endforeach
+                    <td class="text-end align-middle">{{ number_format($grandTotal['total']) }}</td>
+                </tr>
+            @endif
         </tfoot>
     @endif
 </table>
