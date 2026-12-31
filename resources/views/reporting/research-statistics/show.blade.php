@@ -15,12 +15,22 @@
     </div>
 @endsection
 
+@php
+    $printSettings = config('statistics-report-settings.pdf');
+    $printPaper = match (strtolower($printSettings['paper'])) {
+        'letter' => 'letter',
+        'legal' => 'legal',
+        default => 'A4',
+    };
+    $printMargins = $printSettings['margins_mm'];
+@endphp
+
 @push('styles')
     <style>
         .rs-web-table thead th { text-align: center; vertical-align: middle; }
         .rs-web-table tbody td, .rs-web-table tfoot td { padding-block: 0.75rem; }
         @media print {
-            @page { size: A4 {{ $printOrientation }}; margin: 12.7mm; }
+            @page { size: {{ $printPaper }} {{ $printOrientation }}; margin: {{ (float) $printMargins['top'] }}mm {{ (float) $printMargins['right'] }}mm {{ (float) $printMargins['bottom'] }}mm {{ (float) $printMargins['left'] }}mm; }
             .page > :not(.page-wrapper), .page-wrapper > :not(.page-body),
             .page-body > .container-xl > :not(.rs-print-report) { display: none !important; }
             .page, .page-wrapper, .page-body, .page-body > .container-xl {
@@ -60,7 +70,7 @@
             </span>
         </div>
         @forelse($report['data']['sections'] ?? [] as $section)
-            <div class="card-header"><h3 class="card-title">{{ $section['title'] }}</h3></div>
+            <div class="card-header"><h3 class="card-title"><span aria-hidden="true">•&nbsp;</span> {{ $section['title'] }}</h3></div>
             @include('reporting.research-statistics._statistics-table', [
                 'data' => $section,
                 'genderNames' => $genderNames,

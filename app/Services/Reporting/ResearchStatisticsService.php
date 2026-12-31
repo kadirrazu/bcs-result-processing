@@ -55,11 +55,11 @@ final class ResearchStatisticsService
     public function catalog(): array
     {
         return [
-            'applicant' => ['title' => 'Applicant Candidates', 'reports' => [
-                'applicant-overall' => 'Applicant Candidates — Gender-wise Statistics',
-                'applicant-division' => 'Applicant Candidates — Division-wise Gender Statistics',
-                'applicant-district' => 'Applicant Candidates — District-wise Gender Statistics',
-                'applicant-age' => 'Applicant Candidates — Age Group-wise Gender Statistics',
+            'applicant' => ['title' => 'Eligible Applicants', 'reports' => [
+                'applicant-overall' => 'Eligible Applicants — Gender-wise Statistics',
+                'applicant-division' => 'Eligible Applicants — Division-wise Gender Statistics',
+                'applicant-district' => 'Eligible Applicants — District-wise Gender Statistics',
+                'applicant-age' => 'Eligible Applicants — Age Group-wise Gender Statistics',
             ]],
             'preliminary' => ['title' => 'Preliminary Qualified Candidates', 'reports' => [
                 'preliminary-overall' => 'Preliminary Qualified Candidates — Gender-wise Statistics',
@@ -73,12 +73,12 @@ final class ResearchStatisticsService
                 'written-district' => 'Written Qualified Candidates — District-wise Gender Statistics',
                 'written-age' => 'Written Qualified Candidates — Age Group-wise Gender Statistics',
             ]],
-            'recommended' => ['title' => 'Allocated / Recommended Candidates', 'reports' => [
-                'recommended-overall' => 'Allocated / Recommended Candidates — Gender-wise Statistics',
-                'recommended-division' => 'Allocated / Recommended Candidates — Division-wise Gender Statistics',
-                'recommended-district' => 'Allocated / Recommended Candidates — District-wise Gender Statistics',
-                'recommended-age' => 'Allocated / Recommended Candidates — Age Group-wise Gender Statistics',
-                'recommended-subject' => 'Allocated / Recommended Candidates — Bachelor Subject-wise Gender Statistics',
+            'recommended' => ['title' => 'Recommended Candidates', 'reports' => [
+                'recommended-overall' => 'Recommended Candidates — Gender-wise Statistics',
+                'recommended-division' => 'Recommended Candidates — Division-wise Gender Statistics',
+                'recommended-district' => 'Recommended Candidates — District-wise Gender Statistics',
+                'recommended-age' => 'Recommended Candidates — Age Group-wise Gender Statistics',
+                'recommended-subject' => 'Recommended Candidates — Bachelor Subject-wise Gender Statistics',
                 'recommended-institution' => 'Institute-wise Recommended Candidates — Gender Breakdown',
                 'recommended-cadre' => 'Cadre-wise Recommended Candidates — Gender Breakdown',
                 'recommended-cadre-division' => 'Cadre-wise Recommended Candidates by Division — Gender Breakdown',
@@ -166,7 +166,7 @@ final class ResearchStatisticsService
         return [
             'key' => $key, 'category' => $category, 'title' => $title, 'data' => $data,
             'ranked_top_10' => $ranked, 'age_date' => $suffix === 'age' ? $ageDate : null,
-            'label_heading' => $labelHeading, 'has_cadre' => str_starts_with($key, 'recommended-cadre-'),
+            'label_heading' => $labelHeading, 'has_cadre' => false,
         ];
     }
 
@@ -231,14 +231,14 @@ final class ResearchStatisticsService
         }
 
         return match ($dimension) {
-            'overall' => $this->cadreDimension($query, grouped: true),
-            'division' => $this->cadreDimension($query, 'division_code', $maps['divisions'], 'Unknown / Unmapped Division', grouped: true),
-            'district' => $this->cadreDimension($query, 'district_code', $maps['districts'], 'Unknown / Unmapped District', grouped: true),
+            'overall' => $this->cadreDimension($query),
+            'division' => $this->cadreDimension($query, 'division_code', $maps['divisions'], 'Unknown / Unmapped Division'),
+            'district' => $this->cadreDimension($query, 'district_code', $maps['districts'], 'Unknown / Unmapped District'),
         };
     }
 
-    /** Break down the published A5 population by its actual allocated cadre/post code. */
-    private function cadreDimension(Builder $published, ?string $column = null, array $labels = [], string $unknown = '', bool $grouped = false): array
+    /** Keep overall counts in one table and put each cadre's dimension breakdown in its own section. */
+    private function cadreDimension(Builder $published, ?string $column = null, array $labels = [], string $unknown = ''): array
     {
         $dimension = $column === null ? 'NULL' : 'registrations.'.$column;
         $raw = $published
@@ -249,31 +249,32 @@ final class ResearchStatisticsService
         $entries = CircularEntry::query()->whereIn('id', $raw->pluck('circular_entry_id')->unique()->all())
             ->get(['id', 'cadre_name_snapshot', 'post_name_snapshot'])->keyBy('id');
         $genderLabels = $this->genderLabels();
-        $abbreviations = [];
-        if ($grouped) {
-            $codes = $raw->pluck('cadre_code')->unique()->all();
-            $abbreviations = CadreSubMaster::query()->whereIn('sub_cadre_code', $codes)->pluck('sub_cadre_abbr', 'sub_cadre_code')->all()
-                + CadreMaster::query()->whereIn('cadre_code', $codes)->pluck('cadre_abbr', 'cadre_code')->all();
-        }
+        $codes = $raw->pluck('cadre_code')->unique()->all();
+        $subCadres = CadreSubMaster::query()->whereIn('sub_cadre_code', $codes)
+            ->get(['sub_cadre_code', 'parent_cadre_id', 'post_name'])->keyBy('sub_cadre_code');
+        $cadres = CadreMaster::query()->where(function ($query) use ($codes, $subCadres): void {
+            $query->whereIn('cadre_code', $codes)->orWhereIn('id', $subCadres->pluck('parent_cadre_id'));
+        })->get(['id', 'cadre_code', 'cadre_name', 'post_name']);
+        $cadresByCode = $cadres->keyBy('cadre_code');
+        $cadresById = $cadres->keyBy('id');
         $rows = [];
         $sections = [];
         foreach ($raw->groupBy('cadre_code')->sortKeys(SORT_NUMERIC) as $code => $group) {
             $entry = $entries->get($group->first()->circular_entry_id);
-            $name = trim((string) ($entry?->post_name_snapshot ?: $entry?->cadre_name_snapshot));
-            $cadre = $name === '' ? (string) $code : $code.' — '.$name;
-            if ($grouped) {
-                $prefix = trim((string) ($abbreviations[$code] ?? '')) ?: (string) $code;
-                $parts = array_filter([$prefix, $entry?->cadre_name_snapshot, $entry?->post_name_snapshot]);
-                $cadre = implode(' — ', array_unique($parts));
-            }
+            $subCadre = $subCadres->get($code);
+            $master = $subCadre ? $cadresById->get($subCadre->parent_cadre_id) : $cadresByCode->get($code);
+            $cadreName = trim((string) $entry?->cadre_name_snapshot) ?: trim((string) $master?->cadre_name);
+            $postName = trim((string) $entry?->post_name_snapshot)
+                ?: trim((string) ($subCadre?->post_name ?: $master?->post_name));
+            $cadre = implode(' - ', array_unique(array_filter([(string) $code, $cadreName, $postName])));
             $cadreRows = $this->pivot($group, fn ($code) => $column === null ? $cadre
                 : ($code === null ? $unknown : ($labels[(string) $code] ?? $unknown.' ('.$code.')')), $genderLabels);
             usort($cadreRows, fn (array $a, array $b) => strcasecmp($a['label'], $b['label']));
-            if ($grouped && $column !== null) {
+            if ($column !== null) {
                 $sections[] = ['title' => $cadre, 'rows' => $cadreRows, 'total' => $this->totalRow($cadreRows)];
             }
             foreach ($cadreRows as $row) {
-                $rows[] = $column === null || $grouped ? $row : ['cadre' => $cadre] + $row;
+                $rows[] = $row;
             }
         }
 

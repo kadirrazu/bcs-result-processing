@@ -28,7 +28,7 @@
                         <div class="{{ $key === 'recommended' ? 'row row-cols-1 row-cols-lg-2 g-0' : 'list-group list-group-flush' }}">
                             @foreach($category['reports'] as $reportKey => $title)
                                 <div class="{{ $key === 'recommended' ? 'col border-bottom' : 'list-group-item p-0' }}">
-                                    <a class="list-group-item-action text-reset text-decoration-none d-flex align-items-center gap-2 px-3 py-2 h-100" href="{{ route('examination-reports.research-statistics.show', $reportKey) }}">
+                                    <a class="list-group-item-action text-reset text-decoration-none d-flex align-items-center gap-2 px-3 py-3 h-100" href="{{ route('examination-reports.research-statistics.show', $reportKey) }}">
                                         <span>{{ $title }}</span>
                                         <span class="ms-auto text-secondary" aria-hidden="true">›</span>
                                     </a>

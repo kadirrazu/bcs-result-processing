@@ -56,12 +56,15 @@ final class ResearchStatisticsReportingContractTest extends TestCase
         $this->assertStringContainsString('Report ID:', $footer);
         $this->assertStringContainsString('Generated On:', $footer);
         $this->assertSame(1.5, config('statistics-report-settings.pdf.header_line_height'));
+        $separator = 'border-top:{{ $style[\'separator_width_mm\'] }}mm solid {{ $style[\'separator_color\'] }}';
+        $this->assertStringContainsString($separator, $header);
+        $this->assertSame(0.25, config('statistics-report-settings.pdf.separator_width_mm'));
         $this->assertSame(12, config('statistics-report-settings.pdf.exam_title_size_pt'));
         $this->assertStringContainsString('research-statistics-print-footer', $pdf);
         $this->assertSame(4, config('statistics-report-settings.pdf.title_table_gap_mm'));
         $this->assertSame(3, config('statistics-report-settings.pdf.end_note_gap_mm'));
-        $this->assertStringContainsString('footer_separator_color', $footer);
-        foreach (['header' => 11, 'body' => 10] as $section => $size) {
+        $this->assertStringContainsString($separator, $footer);
+        foreach (['header' => 11, 'body' => 9] as $section => $size) {
             $this->assertSame('arial', config("statistics-report-settings.pdf.{$section}_font"));
             $this->assertSame($size, config("statistics-report-settings.pdf.{$section}_size_pt"));
         }
@@ -71,9 +74,12 @@ final class ResearchStatisticsReportingContractTest extends TestCase
         $this->assertSame('center', config('statistics-report-settings.table_number_alignment'));
         $this->assertSame('#f8f8f8', config('statistics-report-settings.pdf.table.header_background'));
         $this->assertSame('#fafafa', config('statistics-report-settings.pdf.table.total_background'));
-        $this->assertFalse(config('statistics-report-settings.pdf.table.full_grid'));
+        $this->assertTrue(config('statistics-report-settings.pdf.table.full_grid'));
+        $styles = file_get_contents(resource_path('views/reports/pdf/research-statistics-style.blade.php'));
+        $this->assertStringContainsString('full_grid', $styles);
+        $this->assertStringContainsString('header_line_height', $styles);
         $this->assertSame(1.15, config('statistics-report-settings.pdf.line_height'));
-        $this->assertSame(6.35, config('statistics-report-settings.pdf.footer_offset_mm'));
+        $this->assertSame(4.5, config('statistics-report-settings.pdf.footer_offset_mm'));
         $this->assertSame(
             ['Eligible Applicant', 'Preliminary Passed', 'Written Passed', 'Recommended'],
             array_column(config('statistics-report-settings.groups'), 'label'),

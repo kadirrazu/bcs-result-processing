@@ -30,7 +30,7 @@ final class ResearchStatisticsPdfReport
         $footerLine = $style['footer_size_pt'] * $style['line_height'] * 25.4 / 72;
         $footerHeight = max(
             $style['footer_height_mm'],
-            $footerLine + $style['footer_row_gap_mm'] + $style['footer_separator_width_mm'],
+            $footerLine + $style['footer_row_gap_mm'] + $style['separator_width_mm'],
         );
 
         $signatureMargin = max($margins['bottom'], $style['footer_offset_mm'] + $footerHeight + $style['signature_space_mm']);
@@ -38,6 +38,9 @@ final class ResearchStatisticsPdfReport
         $noteLineHeight = $style['end_note_size_pt'] * $style['line_height'] * 25.4 / 72;
         $noteReserve = max($style['end_note_reserve_mm'], $noteLineHeight);
         $endNoteMargin = $signatureMargin + $style['end_note_gap_mm'] + $noteReserve;
+
+        // mPDF positions the header box. This allowance matches its visible text inset to the footer's.
+        $headerOffset = $style['header_offset_mm'] ?? max(0, $style['footer_offset_mm'] - 0.65);
 
         $mpdf = new Mpdf($fonts + [
             'mode' => 'utf-8',
@@ -47,7 +50,7 @@ final class ResearchStatisticsPdfReport
             'margin_bottom' => $endNoteMargin,
             'margin_left' => $margins['left'],
             'margin_right' => $margins['right'],
-            'margin_header' => $margins['top'],
+            'margin_header' => $headerOffset,
             'margin_footer' => $style['footer_offset_mm'],
             'setAutoTopMargin' => 'stretch',
             'autoMarginPadding' => $style['header_gap_mm'],
@@ -112,8 +115,7 @@ final class ResearchStatisticsPdfReport
                 if ($index > 0) {
                     $mpdf->AddPage($orientation);
                 } elseif ($tableIndex > 0) {
-                    $gap = (float) $style['table']['section_gap_mm'];
-                    $mpdf->WriteHTML('<div style="font-size:1pt;line-height:'.$gap.'mm">&nbsp;</div>', HTMLParserMode::HTML_BODY);
+                    $mpdf->Ln((float) $style['table']['section_gap_mm']);
                 }
                 $lastBatch = $index === array_key_last($batches);
                 $showTotal = $lastBatch && $rows !== []

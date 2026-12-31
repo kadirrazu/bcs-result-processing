@@ -52,7 +52,9 @@
             <td @if($layout === 'A') colspan="2" @endif style="vertical-align:middle;padding:1mm 3mm 2mm 0;background-color:{{ $preset['band_background'] }}">
                 <div style="font-size:{{ $preset['title_size_pt'] }}pt;color:{{ $preset['accent'] }}"><strong>{{ $values['Exam Title'] }}</strong></div>
                 @if($layout === 'A')
-                    <div style="padding-top:2mm">@include($badgeView, ['badgeWidth' => $badgeColumnWidth])</div>
+                    <div style="padding-top:2mm;color:{{ $group['text'] }};font-size:{{ $style['badge_size_pt'] }}pt"><strong>
+                        @foreach($badgeLines as $line){{ mb_strtoupper($line) }}@unless($loop->last)<br>@endunless @endforeach
+                    </strong></div>
                 @endif
                 @if($layout === 'A' && $details)
                     @include($detailsView)
@@ -68,7 +70,8 @@
             <tr><td colspan="2" style="border-top:.2mm solid {{ $style['metadata_rule_color'] }};padding-bottom:2mm">@include($detailsView)</td></tr>
         @endif
     @endif
+    {{-- Use a stroked border, as in the footer, so PDF viewers rasterize both rules the same way. --}}
     <tr>
-        <td colspan="2" style="height:{{ $style['header_separator_width_mm'] }}mm;padding:0;font-size:0pt;line-height:0;background-color:{{ $style['header_separator_color'] }}"></td>
+        <td colspan="2" style="border-top:{{ $style['separator_width_mm'] }}mm solid {{ $style['separator_color'] }};padding:0;font-size:0pt;line-height:0"></td>
     </tr>
 </table>

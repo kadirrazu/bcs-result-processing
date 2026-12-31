@@ -15,6 +15,8 @@ return [
         ],
         // Default 12.7 mm (0.5 in) on each side. Use 19.05 for 0.75 in or set each edge separately.
         'margins_mm' => ['top' => 12.7, 'right' => 12.7, 'bottom' => 12.7, 'left' => 12.7],
+        // Default 5.7 mm from the top. Use null to follow the visible footer inset.
+        'header_offset_mm' => 5.7,
         // Default 2.5 mm below the header separator. Use 0 for no gap or 4 for more space.
         'header_gap_mm' => 2.5,
         // Default B. A compact masthead, B centered, C bordered metadata, D centered band, E split masthead.
@@ -30,8 +32,8 @@ return [
             'D' => ['band_background' => '#edf3f7'],
             'E' => ['title_size_pt' => 11, 'accent' => '#24415c', 'band_background' => '#eaf1f5'],
         ],
-        // Default 6.35 mm (0.25 in) from the bottom. Use 12.7 for 0.5 in.
-        'footer_offset_mm' => 6.35,
+        // Default 4.5 mm from the bottom. Use 6.35 for 0.25 in or 12.7 for 0.5 in.
+        'footer_offset_mm' => 4.5,
         // Default 5.5 mm minimum for the one-line footer. Increase for larger text.
         'footer_height_mm' => 5.5,
         // Default 6.35 mm (0.25 in) reserved above the footer rule.
@@ -51,14 +53,14 @@ return [
         'header_line_height' => 1.5,
         // Default Arial. Use freesans or dejavuserif for bundled alternatives.
         'body_font' => 'arial',
-        // Default 10 pt for the PDF table and first-page Report Title. Use 9 or 11; the end note has its own setting.
-        'body_size_pt' => 10,
+        // Default 9 pt for the PDF table and first-page Report Title. Use 8 or 10; the end note has its own setting.
+        'body_size_pt' => 9,
         // Default DejaVu Sans Mono for the complete footer. Use arial for proportional type.
         'footer_font' => 'dejavusansmono',
-        // Default light gray. Use another hex color such as #cbd5e1 for a darker rule.
-        'footer_separator_color' => '#d7dde2',
-        // Default 0.25 mm. Use 0.15 for a thinner rule or 0.4 for a heavier rule.
-        'footer_separator_width_mm' => 0.25,
+        // Default light gray for both header and footer rules. Use another hex color such as #cbd5e1.
+        'separator_color' => '#d7dde2',
+        // Default 0.25 mm for both rules. Try 0.15 for thinner or 0.4 for heavier.
+        'separator_width_mm' => 0.25,
         // Default 1 mm above the footer text. Use 0.5 for a tighter footer or 2 for more space.
         'footer_row_gap_mm' => 1.0,
         // Default 8 pt for the complete footer. Use 9 for greater legibility.
@@ -93,10 +95,6 @@ return [
         'metadata_cell_padding_vertical_mm' => 1.25,
         // Default 2.3 mm on each side of metadata cells. Try 1.5 or 3.
         'metadata_cell_padding_horizontal_mm' => 2.3,
-        // Default light gray. Use #c9cfd5 for a slightly darker header rule.
-        'header_separator_color' => '#e3e6e9',
-        // Default 0.45 mm for the header rule. Try 0.25 mm for a finer line.
-        'header_separator_width_mm' => 0.45,
         // Default dark charcoal for body text. Use #111827 or #000000 as alternatives.
         'text_color' => '#1f2933',
         // Default muted slate for footer text. Use #374151 for stronger contrast.
@@ -112,8 +110,8 @@ return [
         'table' => [
             // Default 4 mm between consecutive cadre tables. Try 2 or 6.
             'section_gap_mm' => 4,
-            // Default false for horizontal rules only. Use true for borders on all cell sides.
-            'full_grid' => false,
+            // Default true for borders on all cell sides. Use false for horizontal rules only.
+            'full_grid' => true,
             // Default pale gray. Try #cbd5e1 for higher contrast.
             'rule_color' => '#d7dde2',
             // Default 0.15 mm. Try 0.1 for a finer rule or 0.25 for a heavier rule.

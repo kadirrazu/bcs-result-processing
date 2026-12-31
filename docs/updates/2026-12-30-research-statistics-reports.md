@@ -23,15 +23,15 @@ action.
 
 Edit `config/statistics-report-settings.php` to tune page orientation, margins,
 signature space and the footer's offset from the paper edge. The default footer
-offset is 6.35 mm (0.25 inch). The head and body default to Arial at 11 pt and
-10 pt respectively. The 8 pt DejaVu Sans Mono footer puts the credit, Report ID,
+offset is 4.5 mm. Header and footer rules share `pdf.separator_color` and `pdf.separator_width_mm`. The head and body default to Arial at 11 pt and
+9 pt respectively. The 8 pt DejaVu Sans Mono footer puts the credit, Report ID,
 generation time and bold page number on one line. The renderer adjusts character
 spacing to fit the available width. The header line height is 1.5 and body and
 footer use 1.15. The signature area defaults to 6.35 mm (0.25 inch) above the footer rule. Set `pdf.signature_space_mm` to tune the reservation.
-The table header and total rows use neutral gray fills. The body table
-uses light horizontal rules with separately configurable vertical and
-horizontal cell padding. Set `pdf.table.full_grid` to true for borders on every
-cell side. Use `metadata_label_width_mm` to override automatic label sizing.
+The table header and total rows use neutral gray fills. Every table cell has
+light gray borders and separately configurable vertical and horizontal padding.
+Set `pdf.table.full_grid` to false for horizontal rules only.
+Use `metadata_label_width_mm` to override automatic label sizing.
 Metadata values are uppercase by default and the separator thickness and
 color are configurable.
 
@@ -64,3 +64,7 @@ centered numeric counts, serial numbers and headings, and bold totals. Use `tabl
 
 Run `php artisan optimize:clear` after applying the package or changing the
 configuration. No database migration or frontend asset rebuild is required.
+
+The default header inset is 5.7 mm. Set `pdf.header_offset_mm` to null to follow the footer inset. Cadre labels follow the effective code,
+cadre name and post name, using the circular snapshot and falling back to the
+cadre master when needed. Grouped report sections begin with a bullet.

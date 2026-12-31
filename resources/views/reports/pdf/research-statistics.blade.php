@@ -1,7 +1,8 @@
+@php($numericAlignment = \App\Services\Reporting\ResearchStatisticsService::tableNumberAlignment())
 <table class="rs-table" autosize="1">
     <thead>
         @if($sectionTitle)
-            <tr><th colspan="{{ $columnCount }}" class="section-title">{{ $sectionTitle }}</th></tr>
+            <tr><th colspan="{{ $columnCount }}" class="section-title">•&nbsp; {{ $sectionTitle }}</th></tr>
         @endif
         <tr>
             @if($showSerial)<th class="serial" style="width:{{ $widths['serial'] }}mm">Sl. No.</th>@endif
@@ -20,9 +21,9 @@
                 @if($hasCadre)<td>{{ $row['cadre'] }}</td>@endif
                 <td>{{ $row['label'] }}</td>
                 @foreach($genderNames as $gender)
-                    <td class="num">{{ number_format($row['genders'][$gender] ?? 0) }}</td>
+                    <td align="{{ $numericAlignment }}" valign="middle" style="text-align:{{ $numericAlignment }};vertical-align:middle;white-space:nowrap">{{ number_format($row['genders'][$gender] ?? 0) }}</td>
                 @endforeach
-                <td class="num total-value">{{ number_format($row['total']) }}</td>
+                <td class="total-value" align="{{ $numericAlignment }}" valign="middle" style="text-align:{{ $numericAlignment }};vertical-align:middle;white-space:nowrap">{{ number_format($row['total']) }}</td>
             </tr>
         @empty
             <tr><td colspan="{{ $columnCount }}" style="text-align:center">No data available.</td></tr>
@@ -34,9 +35,9 @@
                 @if($hasCadre)<td></td>@endif
                 <td>{{ $sectionTitle ? 'Cadre Total' : ($report['ranked_top_10'] ? 'Total — Top 10 Institutions' : 'Total') }}</td>
                 @foreach($genderNames as $gender)
-                    <td class="num">{{ number_format($tableTotal['genders'][$gender] ?? 0) }}</td>
+                    <td align="{{ $numericAlignment }}" valign="middle" style="text-align:{{ $numericAlignment }};vertical-align:middle;white-space:nowrap">{{ number_format($tableTotal['genders'][$gender] ?? 0) }}</td>
                 @endforeach
-                <td class="num">{{ number_format($tableTotal['total'] ?? 0) }}</td>
+                <td align="{{ $numericAlignment }}" valign="middle" style="text-align:{{ $numericAlignment }};vertical-align:middle;white-space:nowrap">{{ number_format($tableTotal['total'] ?? 0) }}</td>
             </tr>
         @endif
         @if($grandTotal)
@@ -44,9 +45,9 @@
                 @if($showSerial)<td></td>@endif
                 <td>Grand Total</td>
                 @foreach($genderNames as $gender)
-                    <td class="num">{{ number_format($grandTotal['genders'][$gender] ?? 0) }}</td>
+                    <td align="{{ $numericAlignment }}" valign="middle" style="text-align:{{ $numericAlignment }};vertical-align:middle;white-space:nowrap">{{ number_format($grandTotal['genders'][$gender] ?? 0) }}</td>
                 @endforeach
-                <td class="num">{{ number_format($grandTotal['total']) }}</td>
+                <td align="{{ $numericAlignment }}" valign="middle" style="text-align:{{ $numericAlignment }};vertical-align:middle;white-space:nowrap">{{ number_format($grandTotal['total']) }}</td>
             </tr>
         @endif
     </tbody>
