@@ -67,8 +67,12 @@
         <form class="row g-2 align-items-end" method="get">
             @if($booklet)
                 <div class="col-md">
-                    <label class="form-label mb-1" for="candidate-filter">Reg / Name</label>
-                    <input id="candidate-filter" type="search" class="form-control form-control-sm" name="candidate_search" value="{{ request('candidate_search') }}" maxlength="100" @disabled($coded)>
+                    <label class="form-label mb-1" for="registration-filter">Registration / Roll</label>
+                    <input id="registration-filter" type="search" class="form-control form-control-sm" name="registration" value="{{ request('registration') }}" maxlength="20" @disabled($coded)>
+                </div>
+                <div class="col-md">
+                    <label class="form-label mb-1" for="candidate-filter">Candidate Name</label>
+                    <input id="candidate-filter" type="search" class="form-control form-control-sm" name="candidate_name" value="{{ request('candidate_name', request('candidate_search')) }}" maxlength="100" @disabled($coded)>
                 </div>
             @endif
             <div class="col-md">
@@ -81,7 +85,7 @@
                 <select id="{{ $cadreFilterId }}" class="form-select form-select-sm" name="allocated_cadre">
                     <option value="">All Cadres</option>
                     @foreach($allocatedCadres as $code => $label)
-                        <option value="{{ $code }}" @selected((string) request('allocated_cadre') === (string) $code)>{{ $label }}</option>
+                        <option value="{{ $code }}" @selected((string) request('allocated_cadre') === (string) $code)>{{ $code }} — {{ $label }}</option>
                     @endforeach
                     <option value="none" @selected(request('allocated_cadre') === 'none')>Not Allocated</option>
                 </select>

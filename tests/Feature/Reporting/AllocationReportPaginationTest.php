@@ -51,6 +51,15 @@ final class AllocationReportPaginationTest extends TestCase
         self::assertSame(1, $filtered['rows']->total());
         self::assertSame('Candidate 175', $filtered['rows']->first()['candidate_name']);
 
+        $exact = $reports->buildBooklet('common', $run, filters: [
+            'registration' => '90000175', 'candidate_name' => 'didate 17',
+        ]);
+        self::assertSame(1, $exact['rows']->total());
+        self::assertSame('Candidate 175', $exact['rows']->first()['candidate_name']);
+
+        $prefix = $reports->buildBooklet('common', $run, filters: ['registration' => '9000017']);
+        self::assertSame(0, $prefix['rows']->total());
+
         $coded = $reports->buildBooklet('common', $run, filters: [
             'candidate_search' => 'Candidate 175', 'identity_search_allowed' => false,
         ]);
@@ -60,6 +69,9 @@ final class AllocationReportPaginationTest extends TestCase
         $firstPage = $serial['sections']->first()['pages']->first()['groups'];
         self::assertSame(50, $firstPage->sum(fn ($group) => $group->count()));
         self::assertSame(218, $serial['totalRows']);
+        $filteredSerial = $reports->buildCadreSerialMerit($run, interactive: true, filters: ['allocated_cadre' => 101, 'merit_position' => 95]);
+        self::assertSame(1, $filteredSerial['totalRows']);
+        self::assertSame(95, $filteredSerial['sections']->first()['pages']->first()['groups']->first()->first()['serial']);
         $serialPdf = $reports->buildCadreSerialMerit($run);
         self::assertSame(75, $serialPdf['sections']->first()['pages']->first()['groups']->sum(fn ($group) => $group->count()));
     }

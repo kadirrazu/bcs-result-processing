@@ -36,9 +36,14 @@
                     <a class="btn btn-outline-primary {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.serial-merit'):'#' }}">Post-wise Serial, {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }} &amp; Allocation Basis</a>
                 </div>
                 <div class="fw-bold mb-2">Booklet Publishing Reports</div>
-                <div class="btn-list">
+                <div class="btn-list mb-4">
                     <a class="btn btn-outline-success {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.common','booklet'):'#' }}"> {{ \App\Services\NonCadre\Merit\NonCadreMeritService::allocationLabel($gate['run'] ?? null) }} Position Report</a>
                     <a class="btn btn-outline-success {{ $gate['ready']?'':'disabled' }}" href="{{ $gate['ready']?route('non-cadre.reporting.posts','booklet'):'#' }}">Post Choice &amp; Quota Eligibility</a>
+                </div>
+                <div class="fw-bold mb-2">Statistics Reporting</div>
+                <div class="btn-list">
+                    <a class="btn btn-outline-primary {{ $gate['ready'] ? '' : 'disabled' }}" href="{{ $gate['ready'] ? route('non-cadre.reporting.statistics.show', 'gender') : '#' }}">Recommendations by Gender</a>
+                    <a class="btn btn-outline-primary {{ $gate['ready'] ? '' : 'disabled' }}" href="{{ $gate['ready'] ? route('non-cadre.reporting.statistics.show', 'vacancies') : '#' }}">Recommendations &amp; Vacancies</a>
                 </div>
             </div>
         </div>

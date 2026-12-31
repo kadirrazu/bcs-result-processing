@@ -20,6 +20,7 @@ use App\Models\Registration;
 use App\Services\Allocation\AllocationA6ReportService;
 use App\Services\Allocation\AllocationResultDispositionService;
 use App\Services\ChoiceOptimization\FinalAllocationReadyChoiceService;
+use App\Support\Reporting\CandidateReportSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -352,15 +353,14 @@ final class AllocationVerificationReportService
 
     private function applyFilters(Builder $query, string $type, bool $booklet, array $filters): void
     {
-        $search = trim((string) ($filters['candidate_search'] ?? ''));
-        if ($booklet && $search !== '' && ! ($filters['identity_search_allowed'] ?? true)) {
-            $query->whereRaw('1 = 0');
-        } elseif ($booklet && $search !== '') {
-            $pattern = '%'.strtr(mb_strtoupper($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $query->where(function (Builder $q) use ($pattern): void {
-                $q->whereRaw("UPPER(report_registration.reg) LIKE ? ESCAPE '!'", [$pattern])
-                    ->orWhereRaw("UPPER(report_registration.name) LIKE ? ESCAPE '!'", [$pattern]);
-            });
+        if ($booklet) {
+            CandidateReportSearch::apply(
+                $query,
+                $filters,
+                $filters['identity_search_allowed'] ?? true,
+                'report_registration.reg',
+                'report_registration.name',
+            );
         }
 
         $merit = match ($type) {
@@ -665,7 +665,7 @@ final class AllocationVerificationReportService
      *
      * @return array{title:string,rows_per_group:int,sections:Collection}
      */
-    public function buildCadreSerialMerit(AllocationA5Run $a5, bool $interactive = false): array
+    public function buildCadreSerialMerit(AllocationA5Run $a5, bool $interactive = false, array $filters = []): array
     {
         $meritRunId = $this->requireMeritRunId();
         $allocationQuery = AllocationA4Result::query()
@@ -677,7 +677,6 @@ final class AllocationVerificationReportService
         $cadres = $this->a6->cadres($a5)->filter(fn ($cadre) => (int) ($counts[$cadre['code']] ?? 0) > 0);
         $rowsPerGroup = $interactive ? 17 : 25;
         $pageSize = $interactive ? 50 : 75;
-        $pages = $cadres->sum(fn ($cadre) => (int) ceil($counts[$cadre['code']] / $pageSize));
         $sections = LazyCollection::make(function () use ($cadres, $counts, $allocationQuery, $meritRunId, $pageSize, $rowsPerGroup) {
             foreach ($cadres as $cadre) {
                 $query = $this->serialCandidates($allocationQuery, $cadre, $meritRunId);
@@ -696,23 +695,47 @@ final class AllocationVerificationReportService
             'totalRows' => (int) $counts->only($cadres->pluck('code')->all())->sum(),
         ];
         if ($interactive) {
+            $cadreCode = (int) ($filters['allocated_cadre'] ?? 0);
+            $meritPosition = (int) ($filters['merit_position'] ?? 0);
+            if ($cadreCode > 0) {
+                $cadres = $cadres->where('code', $cadreCode);
+            }
             $page = LengthAwarePaginator::resolveCurrentPage();
             $remaining = $page - 1;
+            $pages = 0;
+            $matches = 0;
             $data['sections'] = collect();
             foreach ($cadres as $cadre) {
                 $count = (int) $counts[$cadre['code']];
-                $cadrePages = (int) ceil($count / $pageSize);
-                if ($remaining < $cadrePages) {
-                    $rows = $this->serialCandidates($allocationQuery, $cadre, $meritRunId)
-                        ->forPage($remaining + 1, $pageSize)->get();
-                    $data['sections']->push($this->serialSection($cadre, $rows, $rowsPerGroup, $remaining * $pageSize, $count));
-                    break;
+                $query = $this->serialCandidates($allocationQuery, $cadre, $meritRunId)->toBase();
+                $filteredCount = $count;
+                if ($meritPosition > 0) {
+                    $cadreType = $cadre['entry']?->cadre_type;
+                    $technical = strtoupper((string) ($cadreType instanceof \BackedEnum ? $cadreType->value : $cadreType)) === 'TT';
+                    // The serial is positional in the original cadre report, before the merit filter.
+                    $ranked = $query->reorder()->selectRaw(
+                        'ROW_NUMBER() OVER (ORDER BY CASE WHEN allocation_a4_results.merit_position IS NULL THEN 1 ELSE 0 END, allocation_a4_results.merit_position, allocation_a4_results.registration_id) AS report_serial'
+                    );
+                    $query = $query->getConnection()->query()->fromSub($ranked, 'ranked')
+                        ->where($technical ? 'technical_merit_position' : 'general_merit_position', $meritPosition)
+                        ->orderBy('report_serial');
+                    $filteredCount = (clone $query)->count();
                 }
-                $remaining -= $cadrePages;
+                $matches += $filteredCount;
+                $cadrePages = (int) ceil($filteredCount / $pageSize);
+                $pages += $cadrePages;
+                if ($remaining >= 0 && $remaining < $cadrePages) {
+                    $rows = $query->forPage($remaining + 1, $pageSize)->get();
+                    $data['sections']->push($this->serialSection($cadre, $rows, $rowsPerGroup, $remaining * $pageSize, $count));
+                    $remaining = -1;
+                } elseif ($remaining >= 0) {
+                    $remaining -= $cadrePages;
+                }
             }
-            $data['pagination'] = new LengthAwarePaginator($data['sections'], $pages, 1, $page, [
+            $data['totalRows'] = $matches;
+            $data['pagination'] = (new LengthAwarePaginator($data['sections'], $pages, 1, $page, [
                 'path' => LengthAwarePaginator::resolveCurrentPath(),
-            ]);
+            ]))->withQueryString();
         }
 
         return $data;
@@ -736,7 +759,7 @@ final class AllocationVerificationReportService
         $type = $entry?->cadre_type;
         $technical = strtoupper((string) ($type instanceof \BackedEnum ? $type->value : $type)) === 'TT';
         $groups = $rows->values()->map(fn ($row, $index) => [
-            'serial' => $offset + $index + 1,
+            'serial' => isset($row->report_serial) ? (int) $row->report_serial : $offset + $index + 1,
             'merit_position' => $technical ? $row->technical_merit_position : $row->general_merit_position,
             'allocation_basis' => strtoupper((string) ($row->allocation_basis ?: '—')),
         ])->chunk($rowsPerGroup)->values()->map(fn ($group) => $group->values());

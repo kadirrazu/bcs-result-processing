@@ -2,6 +2,7 @@
 
 namespace App\Reports\Pdf;
 
+use App\Services\NonCadre\Reporting\NonCadreStatisticsService;
 use Illuminate\Support\Str;
 use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
@@ -22,6 +23,7 @@ final class ResearchStatisticsPdfReport
         $fonts = $this->resolveFonts($style);
         $margins = $style['margins_mm'];
         $rows = $report['data']['rows'];
+        $nonCadre = isset($report['non_cadre_table']);
         $showSerial = count($rows) > 1;
         $hasCadre = (bool) ($report['has_cadre'] ?? false);
         $columnCount = count($genderNames) + 2 + (int) $showSerial + (int) $hasCadre;
@@ -73,7 +75,7 @@ final class ResearchStatisticsPdfReport
         )) + 2 * $style['metadata_cell_padding_horizontal_mm'] + 1;
 
         $mpdf->WriteHTML(view('reports.pdf.research-statistics-style', compact('style'))->render(), HTMLParserMode::HEADER_CSS);
-        $mpdf->SetHTMLHeader(view('reports.pdf.research-statistics-header', compact('metadata', 'fieldWidth', 'style', 'group'))->render());
+        $mpdf->SetHTMLHeader(view('reports.pdf.research-statistics-header', compact('metadata', 'fieldWidth', 'style', 'group', 'nonCadre'))->render());
         $generatedOn = $generatedAt->format($style['generated_at_format']);
         $footerHtml = view('reports.pdf.research-statistics-print-footer', [
             'style' => $style,
@@ -94,7 +96,7 @@ final class ResearchStatisticsPdfReport
         $mpdf->Ln((float) $style['title_table_gap_mm']);
 
         $mpdf->SetFont($style['body_font'], 'B', $style['body_size_pt']);
-        $widths = $this->widths($mpdf, $report, $genderNames, $style['table'], $width, $showSerial, $hasCadre);
+        $widths = $nonCadre ? [] : $this->widths($mpdf, $report, $genderNames, $style['table'], $width, $showSerial, $hasCadre);
         // Most reports need just one 8 pt line after the last table. Allow for longer translated titles.
         $mpdf->SetFont($style['body_font'], 'B', $style['end_note_size_pt']);
         $noteLines = max(1, (int) ceil($mpdf->GetStringWidth('End of the Report: '.$title) / ($width - 1)));
@@ -119,14 +121,16 @@ final class ResearchStatisticsPdfReport
                 }
                 $lastBatch = $index === array_key_last($batches);
                 $showTotal = $lastBatch && $rows !== []
-                    && (($report['label_heading'] ?? 'Category') !== 'Category' || $showSerial);
+                    && ($nonCadre || ($report['label_heading'] ?? 'Category') !== 'Category' || $showSerial);
                 $tableTotal = $table['total'];
                 $grandTotal = $grouped && $lastBatch && $tableIndex === array_key_last($tables)
                     ? $report['data']['total'] : null;
-                $html = view('reports.pdf.research-statistics', compact(
-                    'report', 'genderNames', 'batch', 'widths', 'showSerial', 'showTotal', 'hasCadre',
-                    'offset', 'columnCount', 'sectionTitle', 'tableTotal', 'grandTotal',
-                ))->render();
+                $html = $nonCadre
+                    ? view('non-cadre.reporting._statistics-table', compact('report', 'batch', 'offset', 'showTotal', 'tableTotal'))->render()
+                    : view('reports.pdf.research-statistics', compact(
+                        'report', 'genderNames', 'batch', 'widths', 'showSerial', 'showTotal', 'hasCadre',
+                        'offset', 'columnCount', 'sectionTitle', 'tableTotal', 'grandTotal',
+                    ))->render();
                 $mpdf->WriteHTML($html, HTMLParserMode::HTML_BODY);
                 $offset += count($batch);
             }
@@ -164,9 +168,13 @@ final class ResearchStatisticsPdfReport
     public function orientation(array $report, array $genderNames): string
     {
         $style = config('statistics-report-settings.pdf');
-        $columns = count($genderNames) + 2
-            + (int) (count($report['data']['rows']) > 1)
-            + (int) ($report['has_cadre'] ?? false);
+        $columns = match ($report['non_cadre_table'] ?? null) {
+            'gender' => NonCadreStatisticsService::showsThirdGender($report) ? 9 : 8,
+            'vacancies' => 8,
+            default => count($genderNames) + 2
+                + (int) (count($report['data']['rows']) > 1)
+                + (int) ($report['has_cadre'] ?? false),
+        };
 
         return $style['orientation_by_report'][$report['key']]
             ?? ($columns >= $style['landscape_from_columns'] ? 'L' : 'P');

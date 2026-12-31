@@ -123,11 +123,32 @@
     }
 }
 </style>
+<form method="get" action="{{ url()->current() }}" class="card card-body mb-3 no-print">
+    <div class="row g-2 align-items-end">
+        <div class="col-sm">
+            <label class="form-label" for="serial-cadre">Allocated Cadre Code</label>
+            <input class="form-control" type="number" min="1" id="serial-cadre" name="allocated_cadre" value="{{ request('allocated_cadre') }}">
+        </div>
+        <div class="col-sm">
+            <label class="form-label" for="serial-merit">Merit Position</label>
+            <input class="form-control" type="number" min="1" id="serial-merit" name="merit_position" value="{{ request('merit_position') }}">
+        </div>
+        <div class="col-auto btn-list">
+            <button class="btn btn-primary">Search</button>
+            <a class="btn btn-outline-secondary" href="{{ url()->current() }}">Reset</a>
+        </div>
+    </div>
+</form>
+
 
 <div class="alert alert-info py-2 no-print">
     <strong>Confidentiality:</strong>
     Identity-free pre-publication verification report. Only cadre serial, merit position and allocation basis are shown.
 </div>
+
+@if($sections->isEmpty())
+    <div class="card card-body text-center text-secondary">No candidates match these filters.</div>
+@endif
 
 @php
     $totalPageCount = $sections->sum(fn ($section) => $section['pages']->count());

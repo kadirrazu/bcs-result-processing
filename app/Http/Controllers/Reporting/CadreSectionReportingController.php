@@ -225,6 +225,8 @@ final class CadreSectionReportingController extends Controller
     private function reportFilters(): array
     {
         $filters = request()->validate([
+            'registration' => ['nullable', 'string', 'max:20'],
+            'candidate_name' => ['nullable', 'string', 'max:100'],
             'candidate_search' => ['nullable', 'string', 'max:100'],
             'merit_position' => ['nullable', 'integer', 'min:1'],
             'allocated_cadre' => ['nullable', 'string', 'max:12'],
@@ -269,12 +271,16 @@ final class CadreSectionReportingController extends Controller
     }
 
     public function cadreSerialMerit(
+        Request $request,
         AllocationA6ReadinessService $readiness,
         AllocationVerificationReportService $reports,
         ExaminationContext $context,
     ): View {
         $a5 = $readiness->requireReady();
-        $data = $reports->buildCadreSerialMerit($a5, interactive: true);
+        $data = $reports->buildCadreSerialMerit($a5, interactive: true, filters: $request->validate([
+            'allocated_cadre' => ['nullable', 'integer', 'min:1'],
+            'merit_position' => ['nullable', 'integer', 'min:1'],
+        ]));
 
         return view('reporting.allocation-verification.cadre-serial-merit', $data + [
             'examination' => $context->current(),

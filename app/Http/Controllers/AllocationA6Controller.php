@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ResultVisibilityModule;
 use App\Jobs\ProcessAllocationA6Export;
 use App\Models\AllocationA4Result;
 use App\Models\AllocationA5Run;
@@ -21,6 +22,7 @@ use App\Services\Allocation\AllocationResultDispositionService;
 use App\Services\Reporting\ReportExportFileStore;
 use App\Services\ResultVisibility\ResultMask;
 use App\Support\Examinations\ExaminationContext;
+use App\Support\Reporting\CandidateReportSearch;
 use App\Support\Reporting\ReportPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -190,7 +192,23 @@ final class AllocationA6Controller extends Controller
                     ->where('ard.allocation_a5_run_id', $a5->id)->where('ard.status', $status);
             });
         }
-        $results = $query->orderBy('merit_position')->orderBy('reg')->paginate(ReportPage::SIZE)->withQueryString();
+        $filters = $request->validate([
+            'registration' => ['nullable', 'string', 'max:20'],
+            'candidate_name' => ['nullable', 'string', 'max:100'],
+            'merit_position' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $coded = app(ResultMask::class)->coded(ResultVisibilityModule::CadreDisposition);
+        if (filled($filters['candidate_name'] ?? null) && ! $coded) {
+            $query->leftJoin('registrations as report_registration', 'report_registration.id', '=', 'allocation_a4_results.registration_id')
+                ->select('allocation_a4_results.*');
+        }
+        CandidateReportSearch::apply($query, $filters, ! $coded, 'allocation_a4_results.reg', 'report_registration.name');
+        if (filled($filters['merit_position'] ?? null)) {
+            $query->where('allocation_a4_results.merit_position', (int) $filters['merit_position']);
+        }
+
+        $results = $query->orderBy('allocation_a4_results.merit_position')->orderBy('allocation_a4_results.reg')
+            ->paginate(ReportPage::SIZE)->withQueryString();
         $names = Registration::query()->whereIn('id', $results->pluck('registration_id'))->pluck('name', 'id');
         $dispositionMap = $this->dispositions->dispositionMap($a5, $results->pluck('registration_id'));
 
@@ -202,7 +220,7 @@ final class AllocationA6Controller extends Controller
             ->whereIn('allocation_input_candidates.id', $technicalInputIds)
             ->pluck('merit_results.technical_merit_position', 'allocation_input_candidates.id');
 
-        return view('allocation.a6.cadre-show', compact('a5', 'cadre', 'results', 'names', 'status', 'dispositionMap', 'technicalMeritPositions'));
+        return view('allocation.a6.cadre-show', compact('a5', 'cadre', 'results', 'names', 'status', 'dispositionMap', 'technicalMeritPositions', 'coded'));
     }
 
     public function summary(

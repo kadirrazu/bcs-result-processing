@@ -30,4 +30,12 @@ final class NonCadreReportingCandidateSearchContractTest extends TestCase
         $this->assertStringContainsString('Final Non-Cadre Allocation', $detail);
         $this->assertStringNotContainsString('AllocationA6ReportService', $service);
     }
+
+    public function test_candidate_detail_blade_compiles_into_valid_php(): void
+    {
+        $view = file_get_contents(resource_path('views/non-cadre/reporting/candidate-show.blade.php'));
+        $compiled = app('blade.compiler')->compileString($view);
+
+        self::assertNotEmpty(token_get_all($compiled, TOKEN_PARSE));
+    }
 }

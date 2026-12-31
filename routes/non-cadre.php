@@ -9,6 +9,7 @@ use App\Http\Controllers\NonCadre\Allocation\NonCadreAllocationController;
 use App\Http\Controllers\NonCadre\Allocation\NonCadreHistoricalSourceController;
 use App\Http\Controllers\NonCadre\NonCadreController;
 use App\Http\Controllers\NonCadre\Reporting\NonCadreReportingController;
+use App\Http\Controllers\NonCadre\Reporting\NonCadreStatisticsController;
 use App\Http\Controllers\NonCadre\SeatBreakup\NonCadreSeatBreakupController;
 use App\Http\Middleware\ConfigureExaminationConnection;
 use App\Http\Middleware\EnsureExaminationSelected;
@@ -69,6 +70,10 @@ Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnect
         });
         Route::prefix('reporting')->name('reporting.')->group(function (): void {
             Route::get('/', [NonCadreReportingController::class, 'index'])->name('index');
+            Route::get('/statistics/{type}', [NonCadreStatisticsController::class, 'show'])
+                ->whereIn('type', ['gender', 'vacancies'])->name('statistics.show');
+            Route::get('/statistics/{type}/pdf', [NonCadreStatisticsController::class, 'pdf'])
+                ->whereIn('type', ['gender', 'vacancies'])->name('statistics.pdf');
             Route::get('/historical-sources', AllocationHistoricalSourceReportController::class)->name('historical-sources');
             Route::get('/candidates', [NonCadreReportingController::class, 'candidates'])->name('candidates');
             Route::get('/candidates/{reg}', [NonCadreReportingController::class, 'candidate'])->name('candidate');

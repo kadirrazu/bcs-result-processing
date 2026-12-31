@@ -52,14 +52,14 @@ final class NonCadreReportingController extends Controller
         return view('non-cadre.reporting.candidate-show', ['data' => $s->candidateDetail($reg)]);
     }
 
-    public function common(string $mode, NonCadreReportingService $s):View
+    public function common(Request $request, string $mode, NonCadreReportingService $s):View
     {
         $this->mode($mode);
 
         $run = $s->requireReady();
 
         return view('non-cadre.reporting.common', [
-            'mode' => $mode, 'rows' => $s->commonMerit($mode === 'booklet', run: $run), 'gate' => ['run' => $run],
+            'mode' => $mode, 'rows' => $s->commonMerit($mode === 'booklet', run: $run, filters: $this->candidateFilters($request)), 'gate' => ['run' => $run],
         ]);
     }
     public function posts(string $mode, NonCadreReportingService $s):View
@@ -68,32 +68,46 @@ final class NonCadreReportingController extends Controller
 
         return view('non-cadre.reporting.posts', ['mode'=>$mode, 'posts'=>ReportPage::of($s->posts())]);
     }
-    public function serialMerit(NonCadreReportingService $s, ExaminationContext $c):View
+    public function serialMerit(Request $request, NonCadreReportingService $s, ExaminationContext $c): View
     {
-        $data = $s->serialMeritReport(interactive: true);
+        $data = $s->serialMeritReport(interactive: true, filters: $request->validate([
+            'allocated_post' => ['nullable', 'string', 'max:50'],
+            'merit_position' => ['nullable', 'integer', 'min:1'],
+        ]));
 
         return view('non-cadre.reporting.serial-merit', [...$data, 'examination'=>$c->current()]);
     }
-    public function post(string $mode, string $postCode, NonCadreReportingService $s):View
+    public function post(Request $request, string $mode, string $postCode, NonCadreReportingService $s):View
     {
         $this->mode($mode);
 
-        $report = $s->postReport($postCode, $mode === 'booklet');
+        $report = $s->postReport($postCode, $mode === 'booklet', filters: $this->candidateFilters($request));
 
         return view('non-cadre.reporting.post', [
             ...$report, 'meritLabel' => NonCadreMeritService::allocationLabel($report['run']), 'mode' => $mode, 'allocatedOnly' => false,
         ]);
     }
-    public function postAllocated(string $mode, string $postCode, NonCadreReportingService $s):View
+    public function postAllocated(Request $request, string $mode, string $postCode, NonCadreReportingService $s):View
     {
         $this->mode($mode);
 
-        $report = $s->postAllocatedReport($postCode, $mode === 'booklet');
+        $report = $s->postAllocatedReport($postCode, $mode === 'booklet', filters: $this->candidateFilters($request));
 
         return view('non-cadre.reporting.post', [
             ...$report, 'meritLabel' => NonCadreMeritService::allocationLabel($report['run']), 'mode' => $mode, 'allocatedOnly' => true,
         ]);
     }
+    private function candidateFilters(Request $request): array
+    {
+        return $request->validate([
+            'registration' => ['nullable', 'string', 'max:20'],
+            'candidate_name' => ['nullable', 'string', 'max:100'],
+            'merit_position' => ['nullable', 'integer', 'min:1'],
+            'allocated_post' => ['nullable', 'string', 'max:50'],
+            'allocation_status' => ['nullable', 'in:ALLOCATED,NOT_ALLOCATED'],
+        ]);
+    }
+
     public function docx(NonCadreReportingService $s, ExaminationContext $c):View
     {
         $s->requireReady();

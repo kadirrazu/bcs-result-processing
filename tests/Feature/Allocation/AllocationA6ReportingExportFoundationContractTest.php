@@ -65,7 +65,8 @@ final class AllocationA6ReportingExportFoundationContractTest extends TestCase
         $cadre = file_get_contents(resource_path('views/allocation/a6/cadre-show.blade.php'));
 
         self::assertStringContainsString('candidateDetail', $controller);
-        self::assertStringContainsString("->orderBy('merit_position')", $controller);
+        self::assertStringContainsString("->orderBy('allocation_a4_results.merit_position')", $controller);
+        self::assertStringContainsString('CandidateReportSearch::apply', $controller);
         foreach (['Registration', 'Preliminary', 'Written', 'Viva', 'Tabulation', 'Choice Validation / Optimization', 'Merit', 'Final Allocation &amp; A5 Validity'] as $label) {
             self::assertStringContainsString($label, $detail);
         }

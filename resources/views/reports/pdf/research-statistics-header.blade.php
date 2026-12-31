@@ -1,4 +1,5 @@
 @php
+    $nonCadre = $nonCadre ?? false;
     $layout = strtoupper($style['header_layout']);
     $preset = $style['header_layouts'][$layout] ?? $style['header_layouts']['B'];
     if (!array_key_exists($layout, $style['header_layouts'])) {
@@ -13,7 +14,20 @@
     $detailsView = 'reports.pdf.research-statistics-header.details';
 @endphp
 <table style="width:100%;border-collapse:collapse;font-family:{{ $style['header_font'] }};font-size:{{ $style['header_size_pt'] }}pt;line-height:{{ $style['header_line_height'] }};color:{{ $style['text_color'] }}">
-    @if($layout === 'C')
+    @if($nonCadre)
+        <tr>
+            <td width="16%"></td>
+            <td width="68%" style="text-align:center;padding:0 0 2mm">
+                <div style="font-size:{{ $style['exam_title_size_pt'] }}pt"><strong>{{ mb_strtoupper($metadata['Exam Title']) }}</strong></div>
+                <div style="padding-top:.8mm;color:{{ $group['text'] }};font-size:{{ $style['centered_group_size_pt'] }}pt">
+                    <strong>{{ \App\Services\NonCadre\Reporting\NonCadreStatisticsService::DATA_HEADING }}</strong>
+                </div>
+            </td>
+            <td width="16%" style="text-align:right;vertical-align:top;padding:0">
+                @include($badgeView, ['badgeLines' => ['NON CADRE'], 'badgeWidth' => '100%'])
+            </td>
+        </tr>
+    @elseif($layout === 'C')
         <tr>
             <td style="vertical-align:top;padding-bottom:2mm">
                 <table class="rs-metadata">
@@ -72,6 +86,6 @@
     @endif
     {{-- Use a stroked border, as in the footer, so PDF viewers rasterize both rules the same way. --}}
     <tr>
-        <td colspan="2" style="border-top:{{ $style['separator_width_mm'] }}mm solid {{ $style['separator_color'] }};padding:0;font-size:0pt;line-height:0"></td>
+        <td colspan="{{ $nonCadre ? 3 : 2 }}" style="border-top:{{ $style['separator_width_mm'] }}mm solid {{ $style['separator_color'] }};padding:0;font-size:0pt;line-height:0"></td>
     </tr>
 </table>
