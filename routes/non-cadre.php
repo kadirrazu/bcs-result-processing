@@ -13,9 +13,10 @@ use App\Http\Controllers\NonCadre\Reporting\NonCadreStatisticsController;
 use App\Http\Controllers\NonCadre\SeatBreakup\NonCadreSeatBreakupController;
 use App\Http\Middleware\ConfigureExaminationConnection;
 use App\Http\Middleware\EnsureExaminationSelected;
+use App\Http\Middleware\EnsureNonCadreEnabled;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnection::class])
+Route::middleware([EnsureExaminationSelected::class, EnsureNonCadreEnabled::class, ConfigureExaminationConnection::class])
     ->prefix('non-cadre')->name('non-cadre.')->group(function (): void {
         Route::get('/', [NonCadreController::class, 'index'])->name('index');
         Route::get('/merit', NonCadreMeritController::class)->name('merit.index');

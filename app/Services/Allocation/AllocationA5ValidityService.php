@@ -241,13 +241,18 @@ final class AllocationA5ValidityService
                 $bStatus = in_array((string) $registration->bachelor_subject_code, $allowedB, true) ? 'PASS' : 'FAIL';
                 if ($bStatus === 'FAIL') $reasons[] = 'BACHELOR_SUBJECT_MISMATCH';
             }
-            if ($allowedP !== []) {
+            if ($allowedP !== [] && ! \App\Services\SpecialBcs\SpecialBcs::active()) {
                 $prsStatus = in_array((string) $registration->post_related_subject_code, $allowedP, true) ? 'PASS' : 'FAIL';
                 if ($prsStatus === 'FAIL') $reasons[] = 'POST_RELATED_SUBJECT_MISMATCH';
             }
 
             $type = $entry?->cadre_type instanceof CadreType ? $entry->cadre_type->value : (string) ($entry?->cadre_type ?? $result->cadre_type);
-            if ($type === 'TT') {
+            if ($type === 'TT' && \App\Services\SpecialBcs\SpecialBcs::active()) {
+                $technicalStatus = $entry && \App\Services\SpecialBcs\SpecialBcs::academicEligible($entry, $registration) ? 'PASS' : 'FAIL';
+                if ($technicalStatus === 'FAIL') {
+                    $reasons[] = 'TECHNICAL_ELIGIBILITY_MISMATCH';
+                }
+            } elseif ($type === 'TT') {
                 $categoryCode = $registration->cadre_category instanceof CadreCategory ? $registration->cadre_category->code() : null;
                 if ($allowedB === [] || $allowedP === []) {
                     $technicalStatus = 'FAIL';

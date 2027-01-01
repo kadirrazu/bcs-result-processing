@@ -42,7 +42,24 @@ final class TabulationReadinessService
             ],
         ];
 
-        return ['ready'=>collect($checks)->every(fn (array $c) =>$c['ready']), 'checks'=>$checks, 'source_snapshot'=>$this->sourceSnapshot($registrationCount, $preliminary, $written, $viva, $vivaFinal)];
+        $snapshot = $this->sourceSnapshot($registrationCount, $preliminary, $written, $viva, $vivaFinal);
+        if ($rules = \App\Services\SpecialBcs\SpecialBcs::rules()) {
+            unset($checks['written'], $snapshot['written']);
+            $snapshot['special_bcs'] = json_decode(json_encode($rules, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+            $checks['preliminary']['ready'] = \App\Services\SpecialBcs\SpecialBcs::preliminaryReady();
+            $checks['viva']['ready'] = $checks['viva']['ready'] && (int) $vivaFinal?->processing_run_id === (int) $viva?->latest_processing_run_id;
+            if ($rules['mental_ability_enabled']) {
+                $mental = \App\Services\SpecialBcs\MentalAbilityResults::sourceSnapshot(\App\Services\SpecialBcs\MentalAbilityResults::currentPreliminaryId());
+                $snapshot['mental_ability'] = [
+                    'preliminary_finalization_run_id' => $mental['preliminary_finalization_run_id'],
+                    'mark_hash' => hash('sha256', json_encode($mental['marks'], JSON_THROW_ON_ERROR)),
+                ];
+                $checks['mental_ability'] = ['ready' => $mental['complete'], 'label' => 'Mental Ability Test',
+                    'detail' => $mental['complete'] ? 'Complete marks file.' : 'Upload a mark or ABS for each finalized Preliminary passer.'];
+            }
+        }
+
+        return ['ready'=>collect($checks)->every(fn (array $c) =>$c['ready']), 'checks'=>$checks, 'source_snapshot'=>$snapshot];
     }
 
     private function sourceSnapshot(int $registrationCount, $preliminary, $written, $viva, $vivaFinal):array

@@ -76,7 +76,7 @@ final class ExaminationController extends Controller
     {
         $this->updateExamination->execute(
             $examination,
-            ExaminationData::fromValidated($request->validated(), $request->boolean('is_enabled'), $request->boolean('is_completed'))
+            ExaminationData::fromValidated($request->validated(), $request->boolean('is_enabled'), $request->boolean('is_completed'), $examination)
         );
 
         return redirect()->route('examinations.index')->with('success', 'Examination updated successfully.');

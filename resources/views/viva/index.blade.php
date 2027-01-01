@@ -25,14 +25,14 @@
 
     @if(!$writtenReady)
         <div class="alert alert-warning">
-            <div class="fw-semibold">Finalized Written result is required before Viva candidate mapping can begin.</div>
-            <div class="mt-1">The Viva Module will only accept candidates who are present in the current finalized Written-qualified result.</div>
+            <div class="fw-semibold">Finalized {{ $vivaAuthorityLabel }} result is required before Viva candidate mapping can begin.</div>
+            <div class="mt-1">The Viva Module will only accept candidates who are present in the current finalized {{ $vivaAuthorityLabel }}-qualified result.</div>
         </div>
     @endif
 
     <div class="row row-cards mb-3">
         @foreach([
-            'Written-qualified / Viva eligible' => $counts['written_eligible'],
+            "{$vivaAuthorityLabel}-qualified / Viva eligible" => $counts['written_eligible'],
             'Mapped candidates' => $counts['mapped'],
             'Board records' => $counts['results'],
             'Warnings' => $counts['warnings'],
@@ -104,11 +104,11 @@
                     @endif
                 </div>
                 <div class="col-md-6 text-md-end">
-                    <span class="text-secondary me-2">Written result dependency</span>
+                    <span class="text-secondary me-2">{{ $vivaAuthorityLabel }} result dependency</span>
                     @if($writtenReady)
                         <span class="badge bg-green-lt text-green">Ready</span>
                     @else
-                        <span class="badge bg-yellow-lt text-yellow">Needs finalized Written result</span>
+                        <span class="badge bg-yellow-lt text-yellow">Needs finalized {{ $vivaAuthorityLabel }} result</span>
                     @endif
                 </div>
             </div>
@@ -140,7 +140,7 @@
                                 @elseif($writtenReady)
                                     <a href="#viva-mapping-import" class="btn btn-sm btn-primary">Start Mapping Import</a>
                                 @else
-                                    <span class="text-secondary">Finalize Written result first.</span>
+                                    <span class="text-secondary">Finalize {{ $vivaAuthorityLabel }} result first.</span>
                                 @endif
 
                                 <a href="{{ route('viva.template.mapping') }}" class="btn btn-sm btn-outline-secondary">
@@ -297,7 +297,7 @@
         </div>
     </div>
 
-    <div class="card mb-3" id="viva-mapping-import"><div class="card-header"><h3 class="card-title">Import Viva Candidate Mapping</h3></div><div class="card-body"><p class="text-secondary">Upload <code>user, reg, code</code>. Each candidate must already be in the current finalized Written-qualified result, and every Viva code must be unique.</p><form method="post" action="{{ route('viva.mapping.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">@csrf<div class="col-md-6"><label class="form-label">Candidate mapping file</label><input class="form-control" type="file" name="file" accept=".xlsx,.csv" required @disabled(!$writtenReady)></div><div class="col-auto"><button class="btn btn-primary" @disabled(!$writtenReady)>Upload &amp; Stage Mapping</button></div><div class="col-auto"><a class="btn btn-outline-secondary" href="{{ route('viva.template.mapping') }}">Download Mapping Template</a></div></form></div></div>
+    <div class="card mb-3" id="viva-mapping-import"><div class="card-header"><h3 class="card-title">Import Viva Candidate Mapping</h3></div><div class="card-body"><p class="text-secondary">Upload <code>user, reg, code</code>. Each candidate must already be in the current finalized {{ $vivaAuthorityLabel }}-qualified result, and every Viva code must be unique.</p><form method="post" action="{{ route('viva.mapping.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">@csrf<div class="col-md-6"><label class="form-label">Candidate mapping file</label><input class="form-control" type="file" name="file" accept=".xlsx,.csv" required @disabled(!$writtenReady)></div><div class="col-auto"><button class="btn btn-primary" @disabled(!$writtenReady)>Upload &amp; Stage Mapping</button></div><div class="col-auto"><a class="btn btn-outline-secondary" href="{{ route('viva.template.mapping') }}">Download Mapping Template</a></div></form></div></div>
 
     <div class="card mb-3" id="viva-board-import"><div class="card-header"><h3 class="card-title">Import Viva Board Data</h3></div><div class="card-body"><p class="text-secondary">Upload board date, member, Viva code, mark/ABS, Viva-specific quota certification and optional source review flags. Candidate mapping must be approved first.</p><form method="post" action="{{ route('viva.board.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">@csrf<div class="col-md-6"><label class="form-label">Viva Board data file</label><input class="form-control" type="file" name="file" accept=".xlsx,.csv" required @disabled($counts['mapped']===0)></div><div class="col-auto"><button class="btn btn-primary" @disabled($counts['mapped']===0)>Upload &amp; Stage Board Data</button></div><div class="col-auto"><a class="btn btn-outline-secondary" href="{{ route('viva.template.board') }}">Download Board Template</a></div></form></div></div>
 
@@ -308,7 +308,7 @@
                 <div class="card-body">
                     <p>Authoritative columns:</p>
                     <div class="mb-3"><code>user</code> · <code>reg</code> · <code>code</code></div>
-                    <p class="text-secondary mb-3">The code is stored as text so leading zeroes are preserved. A duplicate code or a candidate outside the finalized Written-qualified result will be invalid.</p>
+                    <p class="text-secondary mb-3">The code is stored as text so leading zeroes are preserved. A duplicate code or a candidate outside the finalized {{ $vivaAuthorityLabel }}-qualified result will be invalid.</p>
                     <a href="{{ route('viva.template.mapping') }}" class="btn btn-outline-primary">Download Mapping Template</a>
                 </div>
             </div>
@@ -331,7 +331,7 @@
         <div class="card-header">
             <div>
                 <h3 class="card-title mb-1">Reconciliation &amp; Review</h3>
-                <div class="text-secondary small">Compare finalized Written eligibility, Viva mappings and Board data; then refresh quota mismatch, source-review and high-mark flags.</div>
+                <div class="text-secondary small">Compare finalized {{ $vivaAuthorityLabel }} eligibility, Viva mappings and Board data; then refresh quota mismatch, source-review and high-mark flags.</div>
             </div>
             <div class="card-actions d-flex gap-2 flex-wrap">
                 @if($latestReconciliationRun && $latestReconciliationRun->status === 'completed')

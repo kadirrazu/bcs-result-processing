@@ -37,6 +37,20 @@ final class TabulationGenerationService
 
         try {
             TabulationResult::query()->where('processing_run_id', $run->id)->delete();
+            if (isset($run->source_snapshot['special_bcs'])) {
+                $summary = app(\App\Services\SpecialBcs\SpecialTabulation::class)->rows($run, $this->rules->processingChunkSize());
+                $current = $this->readiness->inspect();
+                if (! $current['ready'] || ! $this->snapshotComparator->equivalent($run->source_snapshot, $current['source_snapshot'])) {
+                    throw new RuntimeException('Special BCS upstream results changed during processing.');
+                }
+                $summary['dataset_hash'] = $this->datasetHasher->hash((int) $run->id);
+                $run->update([...$summary, 'status' => 'completed', 'progress_percent' => 100,
+                    'current_step' => 'Special BCS final scores calculated', 'summary' => $summary, 'finished_at' => now()]);
+                $state->update(['status' => $summary['error_rows'] ? 'needs_review' : 'review_ready',
+                    'summary' => $summary, 'dataset_hash' => $summary['dataset_hash']]);
+
+                return $run->refresh();
+            }
             $population=DB::connection('exam')->table('viva_results as v')
                 ->join('written_results as w', 'w.id', '=', 'v.written_result_id')
                 ->join('registrations as r', 'r.id', '=', 'v.registration_id')

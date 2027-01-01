@@ -38,6 +38,13 @@ final class TabulationFinalizedDatasetService
             ]);
         }
 
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            $current = app(TabulationReadinessService::class)->inspect();
+            if (! $current['ready'] || ! app(TabulationSourceSnapshotComparator::class)->equivalent($finalization->source_snapshot, $current['source_snapshot'])) {
+                throw ValidationException::withMessages(['tabulation' => 'Special BCS score sources changed. Generate Final Merit again.']);
+            }
+        }
+
         $currentHash = $this->hasher->hash((int) $finalization->processing_run_id);
         $storedHash = (string) ($finalization->dataset_hash ?? '');
 

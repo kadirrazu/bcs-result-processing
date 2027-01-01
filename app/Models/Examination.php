@@ -24,6 +24,8 @@ class Examination extends Model
         'slug',
         'database_name',
         'bcs_type',
+        'special_bcs_settings',
+        'non_cadre_enabled',
         'advertisement_date',
         'age_calculation_date',
         'status',
@@ -38,6 +40,8 @@ class Examination extends Model
             'bcs_number' => 'integer',
             'status' => ExaminationStatus::class,
             'bcs_type' => ExaminationType::class,
+            'special_bcs_settings' => 'array',
+            'non_cadre_enabled' => 'boolean',
             'advertisement_date' => 'date',
             'age_calculation_date' => 'date',
             'is_enabled' => 'boolean',
@@ -47,6 +51,11 @@ class Examination extends Model
             'database_checked_at' => 'datetime',
             'database_migration_batch' => 'integer',
         ];
+    }
+
+    public function hasNonCadreProcessing(): bool
+    {
+        return $this->non_cadre_enabled ?? true;
     }
 
     public function isDecoded(ResultVisibilityModule $module): bool

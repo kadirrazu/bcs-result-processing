@@ -36,6 +36,7 @@ final class VivaFinalizationService
             if(VivaProcessingRun::query()->whereIn('status', ['queued', 'running'])->exists()) {
                 throw ValidationException::withMessages(['confirmation'=>'A Viva result processing run is still active.']);
             }
+            VivaCandidateAuthority::verifySpecialPopulation();
             $total=VivaResult::query()->count();
             $processed=VivaResult::query()->whereNotNull('processing_run_id')->whereNotNull('viva_result_status')->count();
             if($total===0||$processed!==$total) {

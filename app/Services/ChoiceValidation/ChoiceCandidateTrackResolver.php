@@ -75,6 +75,14 @@ final class ChoiceCandidateTrackResolver
             ->get(['registration_id', 'status', 'viva_result_status', 'written_qualified_track'])
             ->keyBy('registration_id');
 
+        $special = \App\Services\SpecialBcs\SpecialBcs::rules();
+        $mental = ($special['mental_ability_enabled'] ?? false)
+            ? \App\Services\SpecialBcs\MentalAbilityResults::sourceSnapshot(\App\Services\SpecialBcs\MentalAbilityResults::currentPreliminaryId())
+            : null;
+        if ($mental !== null && ! $mental['complete']) {
+            throw new RuntimeException('Complete Mental Ability mark entry before Choice Validation.');
+        }
+
         $resolved = [];
 
         foreach ($ids as $registrationId) {
@@ -107,6 +115,15 @@ final class ChoiceCandidateTrackResolver
                 $candidateStatus = 'not_applicable_due_to_inactive_viva_result';
                 $reasonCode = 'CANDIDATE_INACTIVE_IN_VIVA';
                 $reasonMessage = 'Candidate does not have a finalized Viva PASS result.';
+            } elseif ($special !== null) {
+                if ($mental === null || \App\Services\SpecialBcs\MentalAbilityResults::markPasses($mental['marks'][$registrationId] ?? null, $special)) {
+                    $track = 'both';
+                    $writtenTrack = 'SP';
+                } else {
+                    $candidateStatus = 'not_applicable';
+                    $reasonCode = 'MENTAL_ABILITY_NOT_PASSED';
+                    $reasonMessage = 'Candidate failed or was absent in Mental Ability.';
+                }
             } else {
                 $track = match ($writtenTrack) {
                     'GG', 'GN' => 'general',

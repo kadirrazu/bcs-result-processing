@@ -20,8 +20,7 @@ use App\Models\VivaFinalizationRun;
 use App\Models\VivaResult;
 use App\Models\VivaReconciliationRun;
 use App\Models\Registration;
-use App\Models\WrittenProcessingState;
-use App\Models\WrittenResult;
+use App\Services\Viva\VivaCandidateAuthority;
 use App\Services\Imports\InvalidRowCorrectionService;
 use App\Services\Viva\VivaAuditService;
 use App\Services\Viva\VivaMappingImportService;
@@ -46,13 +45,12 @@ final class VivaController extends Controller
     {
         $this->authorize('viewAny', VivaResult::class);
         $state=VivaProcessingState::query()->firstOrCreate(['id'=>1], ['status'=>'not_started']);
-        $writtenState=WrittenProcessingState::query()->first();
-        $writtenReady=(bool) $writtenState?->result_finalized_at && ! (bool) $writtenState?->is_stale;
+        $writtenReady = VivaCandidateAuthority::ready();
 
         return view('viva.index', [
-            'state'=>$state, 'writtenReady'=>$writtenReady, 'writtenFinalizedAt'=>$writtenState?->result_finalized_at,
+            'state'=>$state, 'vivaAuthorityLabel'=>VivaCandidateAuthority::label(), 'writtenReady'=>$writtenReady, 'writtenFinalizedAt'=>VivaCandidateAuthority::finalizedAt(),
             'counts'=>[
-                'written_eligible'=>$writtenReady ? WrittenResult::query()->where('status', 'active')->whereNotNull('written_qualified_track')->whereNotNull('finalized_at')->count() : 0,
+                'written_eligible'=>$writtenReady ? VivaCandidateAuthority::query()->count() : 0,
                 'mapped'=>VivaCandidateMapping::query()->count(), 'results'=>VivaResult::query()->count(), 'warnings'=>VivaResult::query()->where('validation_status', 'warning')->count(),
                 'quota_mismatch'=>VivaResult::query()->where('quota_mismatch', true)->count(), 'source_review'=>VivaResult::query()->where(fn ($q) =>$q->where('invalid_flag', true)->orWhere('issue_flag', true))->count(), 'high_mark'=>VivaResult::query()->where('high_mark_review', true)->count(),
                 'viva_pass'=>VivaResult::query()->where('viva_result_status', 'pass')->count(), 'viva_fail'=>VivaResult::query()->where('viva_result_status', 'fail')->count(), 'viva_absent'=>VivaResult::query()->where('attendance_status', 'absent')->count(),
@@ -70,8 +68,7 @@ final class VivaController extends Controller
     public function storeMapping(Request $request, VivaMappingImportService $service, VivaAuditService $audit, ExaminationContext $context):RedirectResponse
     {
         $this->authorize('process', VivaResult::class);
-        $state=WrittenProcessingState::query()->first();
-        abort_unless($state?->result_finalized_at && ! $state?->is_stale, 409, 'Finalize the current Written result before importing Viva candidate mapping.');
+        abort_unless(VivaCandidateAuthority::ready(), 409, 'Finalize the current '.VivaCandidateAuthority::label().' result before importing Viva mapping.');
         $v=$request->validate(['file'=>['required', 'file', 'mimes:xlsx,csv', 'max:102400']]);
         $exam=$context->currentId();
         abort_if($exam===null, 409, 'No examination is selected.');
@@ -279,8 +276,7 @@ final class VivaController extends Controller
     public function generateReconciliation(Request $request, ExaminationContext $context, VivaAuditService $audit): RedirectResponse
     {
         $this->authorize('process', VivaResult::class);
-        $writtenState = WrittenProcessingState::query()->first();
-        abort_unless($writtenState?->result_finalized_at && ! $writtenState?->is_stale, 409, 'Finalize the current Written result before Viva reconciliation.');
+        abort_unless(VivaCandidateAuthority::ready(), 409, 'Finalize the current '.VivaCandidateAuthority::label().' result before Viva reconciliation.');
         abort_if(VivaResult::query()->doesntExist(), 409, 'Approve Viva Board data before generating reconciliation.');
         abort_if(VivaReconciliationRun::query()->whereIn('status', ['queued', 'running'])->exists(), 409, 'A Viva reconciliation is already running.');
 

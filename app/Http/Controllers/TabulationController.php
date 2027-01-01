@@ -90,8 +90,12 @@ final class TabulationController extends Controller
         $this->authorize('viewAny', TabulationResult::class);
         $run->refresh();
 
+        $pendingMerit = ($run->rule_snapshot['generate_special_merit'] ?? false)
+            && $run->status === 'completed' && (int) $run->error_rows === 0
+            && $run->current_step !== 'SPECIAL_MERIT_COMPLETED';
+
         return response()->json([
-            'status' => $run->status,
+            'status' => $pendingMerit ? 'running' : $run->status,
             'total_rows' => (int) $run->total_rows,
             'processed_rows' => (int) $run->processed_rows,
             'valid_rows' => (int) $run->valid_rows,
@@ -100,7 +104,7 @@ final class TabulationController extends Controller
             'progress_percent' => (float) $run->progress_percent,
             'current_step' => $run->current_step,
             'failure_message' => $run->failure_message,
-            'finished' => ! in_array($run->status, ['queued', 'running'], true),
+            'finished' => ! $pendingMerit && ! in_array($run->status, ['queued', 'running'], true),
         ]);
     }
 
@@ -201,8 +205,13 @@ final class TabulationController extends Controller
 
         $registration = Registration::query()->findOrFail($result->registration_id);
         $preliminary = $result->preliminary_result_id ? PreliminaryResult::query()->find($result->preliminary_result_id) : null;
-        $written = WrittenResult::query()->findOrFail($result->written_result_id);
+        $special = (bool) ($result->processing_flags['special_bcs'] ?? false);
+        $written = $special ? null : WrittenResult::query()->findOrFail($result->written_result_id);
         $viva = VivaResult::query()->findOrFail($result->viva_result_id);
+
+        if ($special) {
+            return view('special-bcs.individual', ['scores' => $result, 'merit' => null, 'registration' => $registration]);
+        }
 
         return view('tabulation.show', [
             'result' => $result,
@@ -210,7 +219,7 @@ final class TabulationController extends Controller
             'preliminary' => $preliminary,
             'written' => $written,
             'viva' => $viva,
-            'verificationRows' => $verificationService->build($result, $registration, $preliminary, $written, $viva),
+            'verificationRows' => $special ? [] : $verificationService->build($result, $registration, $preliminary, $written, $viva),
         ]);
     }
 

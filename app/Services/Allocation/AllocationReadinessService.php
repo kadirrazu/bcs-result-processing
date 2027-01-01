@@ -68,6 +68,9 @@ final class AllocationReadinessService
             $w?->status === WrittenProcessingStatus::ResultFinalized && ! (bool) $w?->is_stale ? 'Result finalized and current.' : 'Written result is not current/finalized.'
         );
 
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            unset($checks['written']);
+        }
         $v = VivaProcessingState::query()->first();
         $checks['viva'] = $this->simple(
             'Viva',
@@ -142,6 +145,9 @@ final class AllocationReadinessService
         $checks['preliminary'] = $this->simple('Preliminary', $p?->status === PreliminaryProcessingStatus::ResultFinalized, $p?->status === PreliminaryProcessingStatus::ResultFinalized ? 'Result finalized.' : 'Preliminary result is not finalized.');
         $w = WrittenProcessingState::query()->first();
         $checks['written'] = $this->simple('Written', $w?->status === WrittenProcessingStatus::ResultFinalized && ! (bool) $w?->is_stale, $w?->status === WrittenProcessingStatus::ResultFinalized && ! (bool) $w?->is_stale ? 'Result finalized and current.' : 'Written result is not current/finalized.');
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            unset($checks['written']);
+        }
         $v = VivaProcessingState::query()->first();
         $checks['viva'] = $this->simple('Viva', $v?->status === VivaProcessingStatus::ResultFinalized && ! (bool) $v?->is_stale, $v?->status === VivaProcessingStatus::ResultFinalized && ! (bool) $v?->is_stale ? 'Result finalized and current.' : 'Viva result is not current/finalized.');
 

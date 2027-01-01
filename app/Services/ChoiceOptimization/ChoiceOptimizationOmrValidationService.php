@@ -42,12 +42,11 @@ final class ChoiceOptimizationOmrValidationService
         try {
             $rows = ChoiceOptimizationOmrStaging::query()->where('batch_id', $batchId)->orderBy('id')->get();
             $regs = $rows->pluck('effective_reg')->filter()->unique()->values();
-            $written = WrittenResult::query()
-                ->whereIn('reg', $regs)
-                ->where('status', WrittenCandidateStatus::Active->value)
-                ->whereNotNull('written_qualified_track')
-                ->get(['id', 'registration_id', 'reg', 'written_qualified_track'])
-                ->groupBy(fn (WrittenResult $row) => (string) $row->reg);
+            $written = (\App\Services\SpecialBcs\SpecialBcs::active()
+                ? \App\Services\SpecialBcs\SpecialBcs::preliminaryPassed()->select(['id', 'registration_id', 'reg'])->selectRaw("'SP' AS written_qualified_track")->whereIn('reg', $regs)->get()
+                : WrittenResult::query()->whereIn('reg', $regs)->where('status', WrittenCandidateStatus::Active->value)
+                    ->whereNotNull('written_qualified_track')->get(['id', 'registration_id', 'reg', 'written_qualified_track']))
+                ->groupBy(fn ($row) => (string) $row->reg);
             $registrationIds = $written->flatten()->pluck('registration_id')->filter()->unique()->values();
             $registrations = Registration::query()->whereIn('id', $registrationIds)->get()->keyBy('id');
             $duplicateCounts = $rows->filter(fn ($row) => filled($row->effective_reg))
@@ -262,6 +261,11 @@ final class ChoiceOptimizationOmrValidationService
 
     private function assertWrittenReady(): void
     {
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            abort_unless(\App\Services\SpecialBcs\SpecialBcs::preliminaryReady(), 409, 'Finalize Preliminary before Secondary Choice validation.');
+
+            return;
+        }
         $state = WrittenProcessingState::query()->first();
         $ready = $state
             && $state->status === WrittenProcessingStatus::ResultFinalized
@@ -281,7 +285,7 @@ final class ChoiceOptimizationOmrValidationService
         $track = match ($writtenTrack) {
             'GG', 'GN' => 'general',
             'TT', 'T' => 'technical',
-            'GT' => 'both',
+            'GT', 'SP' => 'both',
             default => null,
         };
 

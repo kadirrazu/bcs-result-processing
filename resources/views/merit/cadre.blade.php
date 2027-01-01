@@ -1,12 +1,17 @@
 @extends('layouts.app')
 
 @section('content')
+@php($special = \App\Services\SpecialBcs\SpecialBcs::active())
 <div class="page-header">
     <div class="container-xl">
         <div class="row align-items-center">
             <div class="col">
-                <h2 class="page-title">{{ $meta->cadre_code }} ({{ $meta->cadre_abbr }}) Technical Merit List</h2>
-                <div class="text-secondary">Technical cadre-wise merit ordered by cadre merit serial, derived from eligibility-based Technical Merit order.</div>
+                @if($special)
+                    <h2 class="page-title">{{ $meta->cadre_code }} ({{ $meta->cadre_abbr }}) Post Merit List</h2>
+                @else
+                    <h2 class="page-title">{{ $meta->cadre_code }} ({{ $meta->cadre_abbr }}) Technical Merit List</h2>
+                @endif
+                <div class="text-secondary">{{ $special ? 'Post merit ordered by Common Merit among candidates with an eligible choice.' : 'Technical cadre-wise merit ordered by cadre merit serial, derived from eligibility-based Technical Merit order.' }}</div>
             </div>
             <div class="col-auto d-flex gap-2">
                 @if($state?->status==='finalized'&&!$state?->is_stale&&$state?->latest_run_id===$runId)
@@ -44,12 +49,14 @@
                         <tr>
                             <th class="text-center">Cadre Merit</th>
                             <th>Candidate</th>
-                            <th>Grand Total (G/T)</th>
+                            <th>{{ $special ? 'Final Total' : 'Grand Total (G/T)' }}</th>
                             <th class="text-center">Source Merit</th>
                             <th class="text-center">Common</th>
+                            @unless($special)
                             <th class="text-center">General</th>
                             <th class="text-center">Technical</th>
-                            <th style="width:160px;">all_merit_tech</th>
+                            @endunless
+                            <th style="width:160px;">{{ $special ? 'Post-wise Merit' : 'all_merit_tech' }}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -59,13 +66,19 @@
                             <td class="text-center"><strong>{{ $r->cadre_merit_position }}</strong></td>
                             <td><strong>{{ $r->reg }}</strong><br><span>{{ $r->candidate_name ?: '—' }}</span><br><span class="text-secondary small">{{ $r->user_id }}</span></td>
                             <td class="text-nowrap">
+                                @if($special)
+                                    <strong>{{ number_format((float) $r->general_grand_total, 2) }}</strong>
+                                @else
                                 <div><span class="text-secondary small">General</span> <strong>{{ $r->general_grand_total !== null ? number_format((float) $r->general_grand_total, 2) : '—' }}</strong></div>
                                 <div><span class="text-secondary small">Technical</span> <strong>{{ $r->technical_grand_total !== null ? number_format((float) $r->technical_grand_total, 2) : '—' }}</strong></div>
+                                @endif
                             </td>
                             <td class="text-center">{{ $r->source_merit_position }}</td>
                             <td class="text-center">{{ $r->common_merit_position ?? '—' }}</td>
+                            @unless($special)
                             <td class="text-center">{{ $r->general_merit_position ?? '—' }}</td>
                             <td class="text-center">{{ $r->technical_merit_position ?? '—' }}</td>
+                            @endunless
                             <td style="width:160px; max-width:160px;">
                                 @php($allMeritTechDisplay = \App\Models\MeritResult::allMeritTechJson($r->all_merit_tech))
                                 <code class="d-block text-wrap" style="white-space:normal; overflow-wrap:anywhere;">{{ $allMeritTechDisplay === '[]' ? '-' : $allMeritTechDisplay }}</code>
@@ -77,7 +90,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="text-center text-secondary py-4">No candidates match the selected search.</td></tr>
+                        <tr><td colspan="{{ $special ? 7 : 9 }}" class="text-center text-secondary py-4">No candidates match the selected search.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

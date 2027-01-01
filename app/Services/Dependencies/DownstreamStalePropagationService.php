@@ -49,7 +49,16 @@ final class DownstreamStalePropagationService
     ): array {
         $result = [];
 
-        foreach ($this->downstreamFor($upstream) as $downstream) {
+        $dependencies = $this->downstreamFor($upstream);
+        if (\App\Services\SpecialBcs\SpecialBcs::active() && in_array(strtolower(trim($upstream)), ['preliminary', 'registration'], true)) {
+            \App\Models\VivaProcessingState::query()->whereNotNull('result_finalized_at')->update([
+                'is_stale' => true,
+                'reconciliation_generated_at' => null,
+                'result_finalized_at' => null,
+            ]);
+            $dependencies = array_unique([...$dependencies, 'choice_validation', 'choice_optimization']);
+        }
+        foreach ($dependencies as $downstream) {
             $result[$downstream] = match ($downstream) {
                 'tabulation' => $this->markTabulation($upstream, $reason),
                 'choice_validation' => $this->markChoiceValidation($upstream, $reason, $actorId),

@@ -62,16 +62,18 @@ final class VivaBoardApprovalService
                         ->get()
                         ->keyBy('id');
 
-                    $writtenIds = $mappings
-                        ->pluck('written_result_id')
-                        ->filter()
-                        ->unique()
-                        ->values();
-
-                    $written = WrittenResult::query()
-                        ->whereIn('id', $writtenIds)
-                        ->get(['id', 'cadre_category', 'written_qualified_track'])
-                        ->keyBy('id');
+                    $special = \App\Services\SpecialBcs\SpecialBcs::active();
+                    if ($special && ! VivaCandidateAuthority::ready()) {
+                        throw new \RuntimeException('Finalize Preliminary before approving Special Viva board marks.');
+                    }
+                    $written = $special
+                        ? VivaCandidateAuthority::query()
+                            ->join('registrations', 'registrations.id', '=', 'preliminary_results.registration_id')
+                            ->whereIn('preliminary_results.registration_id', $mappings->pluck('registration_id'))
+                            ->get(['preliminary_results.registration_id', 'registrations.cadre_category'])->keyBy('registration_id')
+                        : WrittenResult::query()
+                            ->whereIn('id', $mappings->pluck('written_result_id')->filter()->unique()->values())
+                            ->get(['id', 'cadre_category', 'written_qualified_track'])->keyBy('id');
 
                     $existingMappingIds = DB::connection('exam')
                         ->table('viva_results')
@@ -88,10 +90,13 @@ final class VivaBoardApprovalService
                     foreach ($rows as $row) {
                         $mapping = $mappings->get($row->viva_candidate_mapping_id);
                         $writtenResult = $mapping
-                            ? $written->get($mapping->written_result_id)
+                            ? $written->get($special ? $mapping->registration_id : $mapping->written_result_id)
                             : null;
 
                         if (! $mapping || ! $writtenResult) {
+                            if ($special) {
+                                throw new \RuntimeException('A Viva board candidate is outside the current finalized Preliminary PASS list.');
+                            }
                             continue;
                         }
 
@@ -111,7 +116,7 @@ final class VivaBoardApprovalService
                             'reg' => $mapping->reg,
                             'code' => $mapping->code,
                             'cadre_category' => $writtenResult->cadre_category,
-                            'written_qualified_track' => $writtenResult->written_qualified_track,
+                            'written_qualified_track' => $special ? 'SP' : $writtenResult->written_qualified_track,
                             'raw_viva_date' => $row->raw_viva_date,
                             'viva_date' => $row->viva_date,
                             'member_id' => $row->member_id,

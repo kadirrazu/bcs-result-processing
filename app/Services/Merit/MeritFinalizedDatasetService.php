@@ -27,6 +27,11 @@ final class MeritFinalizedDatasetService
             throw ValidationException::withMessages(['merit' => 'Merit finalization record could not be resolved.']);
         }
 
+        if (\App\Services\SpecialBcs\SpecialBcs::active()
+            && ! app(MeritSourceSnapshotComparator::class)->equivalent($final->source_snapshot, app(MeritReadinessService::class)->assertReady()['source_snapshot'])) {
+            throw ValidationException::withMessages(['merit' => 'Special BCS post choices or score sources changed. Generate Final Merit again.']);
+        }
+
         $currentHash = $this->hasher->hash((int) $final->processing_run_id);
         if (! hash_equals((string) $final->dataset_hash, $currentHash)) {
             throw ValidationException::withMessages([

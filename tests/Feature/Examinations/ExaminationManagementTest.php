@@ -36,7 +36,41 @@ class ExaminationManagementTest extends TestCase
             'bcs_number' => 47,
             'database_name' => 'bcs_exam_47',
             'status' => 'ready',
+            'non_cadre_enabled' => true,
         ]);
+    }
+
+    public function test_non_cadre_setting_can_be_managed_per_examination(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $input = [
+            'bcs_number' => 51,
+            'name' => '51st BCS',
+            'slug' => 'bcs-51',
+            'database_name' => 'bcs_exam_51',
+            'status' => 'ready',
+            'is_enabled' => '1',
+        ];
+
+        $this->actingAs($admin)->get(route('examinations.create'))->assertOk()->assertSee('Enable Non-Cadre Processing');
+        $this->post(route('examinations.store'), $input + ['non_cadre_enabled' => '0'])
+            ->assertRedirect(route('examinations.index'))
+            ->assertSessionHasNoErrors();
+
+        $exam = Examination::query()->where('bcs_number', 51)->firstOrFail();
+        $other = Examination::factory()->create();
+        $this->assertFalse($exam->hasNonCadreProcessing());
+        $this->assertTrue($other->hasNonCadreProcessing());
+
+        $this->withSession([ExaminationContext::SESSION_KEY => $exam->id])
+            ->get(route('non-cadre.index'))->assertNotFound();
+        $this->get(route('examinations.edit', $exam))->assertOk()
+            ->assertSee('Enable Non-Cadre Processing')->assertDontSee('Non Cadre Processing');
+
+        $this->put(route('examinations.update', $exam), $input + ['non_cadre_enabled' => '1'])
+            ->assertRedirect(route('examinations.index'))
+            ->assertSessionHasNoErrors();
+        $this->assertTrue($exam->fresh()->hasNonCadreProcessing());
     }
 
     public function test_non_admin_cannot_manage_examinations(): void

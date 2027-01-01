@@ -19,11 +19,13 @@ final readonly class ExaminationData
         public ExaminationStatus $status,
         public bool $isEnabled,
         public bool $isCompleted,
+        public ?array $specialBcsSettings = null,
+        public bool $nonCadreEnabled = true,
     ) {
     }
 
     /** @param array<string, mixed> $validated */
-    public static function fromValidated(array $validated, bool $isEnabled, bool $isCompleted): self
+    public static function fromValidated(array $validated, bool $isEnabled, bool $isCompleted, ?\App\Models\Examination $exam = null): self
     {
         $type = trim((string) ($validated['bcs_type'] ?? ''));
 
@@ -38,6 +40,10 @@ final readonly class ExaminationData
             status: ExaminationStatus::from((string) $validated['status']),
             isEnabled: $isEnabled,
             isCompleted: $isCompleted,
+            specialBcsSettings: $type === ExaminationType::Special->value
+                ? \App\Services\SpecialBcs\SpecialBcs::settings($exam, $validated['special_bcs_settings'] ?? [])
+                : null,
+            nonCadreEnabled: (bool) ($validated['non_cadre_enabled'] ?? $exam?->hasNonCadreProcessing() ?? true),
         );
     }
 
@@ -50,10 +56,12 @@ final readonly class ExaminationData
             'slug' => $this->slug,
             'database_name' => $this->databaseName,
             'bcs_type' => $this->bcsType?->value,
+            ...($this->specialBcsSettings === null ? [] : ['special_bcs_settings' => $this->specialBcsSettings]),
             'advertisement_date' => $this->advertisementDate,
             'age_calculation_date' => $this->ageCalculationDate,
             'status' => $this->status,
             'is_enabled' => $this->isEnabled,
+            'non_cadre_enabled' => $this->nonCadreEnabled,
             'is_completed' => $this->isCompleted,
         ];
     }

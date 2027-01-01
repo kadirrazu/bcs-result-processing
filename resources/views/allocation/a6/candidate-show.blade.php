@@ -73,11 +73,21 @@
 
 <div class="col-md-6"><div class="card h-100"><div class="card-header"><h3 class="card-title">Preliminary</h3></div><div class="card-body">@if($x=$data['preliminary'])<dl class="row mb-0"><dt class="col-5">Mark</dt><dd class="col-7">{{ $x->mark }}</dd><dt class="col-5">Candidate Status</dt><dd class="col-7">{!! $statusBadge($x->candidate_status) !!}</dd><dt class="col-5">Result</dt><dd class="col-7">{!! $statusBadge($x->result_status) !!}</dd></dl>@else<span class="text-secondary">No record.</span>@endif</div></div></div>
 
+@unless(\App\Services\SpecialBcs\SpecialBcs::active())
 <div class="col-md-6"><div class="card h-100"><div class="card-header"><h3 class="card-title">Written</h3></div><div class="card-body">@if($x=$data['written'])<dl class="row mb-0"><dt class="col-5">Qualified Track</dt><dd class="col-7"><span class="badge bg-azure-lt">{{ $enumText($x->written_qualified_track) }}</span></dd><dt class="col-5">General Total</dt><dd class="col-7">{{ $x->general_counted_total ?? '—' }}</dd><dt class="col-5">Technical Total</dt><dd class="col-7">{{ $x->technical_counted_total ?? '—' }}</dd><dt class="col-5">General Result</dt><dd class="col-7">{!! $statusBadge($x->general_result_status) !!}</dd><dt class="col-5">Technical Result</dt><dd class="col-7">{!! $statusBadge($x->technical_result_status) !!}</dd></dl>@else<span class="text-secondary">No record.</span>@endif</div></div></div>
+@endunless
 
 <div class="col-md-6"><div class="card h-100"><div class="card-header"><h3 class="card-title">Viva</h3></div><div class="card-body">@if($x=$data['viva'])<dl class="row mb-0"><dt class="col-5">Attendance</dt><dd class="col-7">{!! $statusBadge($x->attendance_status) !!}</dd><dt class="col-5">Mark</dt><dd class="col-7">{{ $x->mark }}</dd><dt class="col-5">Result</dt><dd class="col-7">{!! $statusBadge($x->viva_result_status) !!}</dd><dt class="col-5">Viva Quota</dt><dd class="col-7"><span class="badge bg-{{ ($x->viva_cff||$x->viva_em||$x->viva_phc)?'azure':'secondary' }}-lt">{{ $quotaText($x->viva_cff,$x->viva_em,$x->viva_phc) }}</span></dd></dl>@else<span class="text-secondary">No record.</span>@endif</div></div></div>
 
+@if(\App\Services\SpecialBcs\SpecialBcs::active())
+    @if($data['tabulation'] && $data['registration'])
+        <div class="col-md-6"><div class="card"><div class="card-header"><h3 class="card-title">Final Score</h3></div>
+            @include('special-bcs._individual-scores', ['scores' => $data['tabulation'], 'registration' => $data['registration'], 'merit' => null])
+        </div></div>
+    @endif
+@else
 <div class="col-md-6"><div class="card h-100"><div class="card-header"><h3 class="card-title">Tabulation</h3></div><div class="card-body">@if($x=$data['tabulation'])<dl class="row mb-0"><dt class="col-5">Preliminary</dt><dd class="col-7">{{ $x->preliminary_mark }}</dd><dt class="col-5">General Written</dt><dd class="col-7">{{ $x->general_written_total ?? '—' }}</dd><dt class="col-5">Technical Written</dt><dd class="col-7">{{ $x->technical_written_total ?? '—' }}</dd><dt class="col-5">Viva</dt><dd class="col-7">{{ $x->viva_mark }}</dd><dt class="col-5">General Grand Total</dt><dd class="col-7">{{ $x->general_grand_total ?? '—' }}</dd><dt class="col-5">Technical Grand Total</dt><dd class="col-7">{{ $x->technical_grand_total ?? '—' }}</dd></dl>@else<span class="text-secondary">No current finalized record.</span>@endif</div></div></div>
+@endif
 
 <div class="col-md-6"><div class="card h-100"><div class="card-header"><h3 class="card-title">Merit</h3></div><div class="card-body">@if($x=$data['merit'])<dl class="row mb-0"><dt class="col-5">Common Merit</dt><dd class="col-7">{{ $x->common_merit_position ?? '—' }}</dd><dt class="col-5">General Merit</dt><dd class="col-7">{{ $x->general_merit_position ?? '—' }}</dd><dt class="col-5">Technical Merit</dt><dd class="col-7">{{ $x->technical_merit_position ?? '—' }}</dd><dt class="col-5">Cadre Merit Map</dt><dd class="col-7 small"><code>{{ \App\Models\MeritResult::allMeritTechJson($x->all_merit_tech) }}</code></dd></dl>@else<span class="text-secondary">No current finalized Merit record.</span>@endif</div></div></div>
 

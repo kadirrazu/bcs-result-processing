@@ -9,12 +9,12 @@ final class VivaRuleConfig
 {
     public function fullMark(): float
     {
-        return $this->positive('viva.full_mark');
+        return \App\Services\SpecialBcs\SpecialBcs::rules()['viva_full_mark'] ?? $this->positive('viva.full_mark');
     }
 
     public function passPercent(): float
     {
-        return $this->percentage('viva.pass_percent');
+        return \App\Services\SpecialBcs\SpecialBcs::rules()['viva_pass_percent'] ?? $this->percentage('viva.pass_percent');
     }
 
     public function passMark(): float

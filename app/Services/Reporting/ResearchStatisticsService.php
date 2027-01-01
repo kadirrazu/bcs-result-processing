@@ -54,7 +54,7 @@ final class ResearchStatisticsService
     /** @return array<string,array{title:string,reports:array<string,string>}> */
     public function catalog(): array
     {
-        return [
+        $catalog = [
             'applicant' => ['title' => 'Eligible Applicants', 'reports' => [
                 'applicant-overall' => 'Eligible Applicants — Gender-wise Statistics',
                 'applicant-division' => 'Eligible Applicants — Division-wise Gender Statistics',
@@ -96,6 +96,11 @@ final class ResearchStatisticsService
                 'recommended-education-district' => 'General / Technical Education Cadre Recommended Candidates — District-wise Gender Statistics',
             ]],
         ];
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            unset($catalog['written']);
+        }
+
+        return $catalog;
     }
 
     /** @return array{key:string,category:string,title:string,data:array<string,mixed>,ranked_top_10:bool,age_date:?string,label_heading:string,has_cadre:bool} */

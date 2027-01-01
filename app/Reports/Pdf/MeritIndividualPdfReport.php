@@ -41,7 +41,8 @@ final class MeritIndividualPdfReport
         $tabulation = TabulationResult::query()->findOrFail($result->tabulation_result_id);
         $registration = Registration::query()->findOrFail($tabulation->registration_id);
         $preliminary = $tabulation->preliminary_result_id ? PreliminaryResult::query()->find($tabulation->preliminary_result_id) : null;
-        $written = WrittenResult::query()->findOrFail($tabulation->written_result_id);
+        $special = (bool) ($tabulation->processing_flags['special_bcs'] ?? false);
+        $written = $special ? null : WrittenResult::query()->findOrFail($tabulation->written_result_id);
         $viva = VivaResult::query()->findOrFail($tabulation->viva_result_id);
 
         $bachelorTitle = filled($registration->bachelor_subject_code)
@@ -123,7 +124,8 @@ final class MeritIndividualPdfReport
         $mpdf->SetTitle('Individual Finalized Merit - '.$result->reg);
         $mpdf->SetHTMLFooter('<div style="border-top:0.2mm solid #ccc;font-size:8pt;padding-top:1.5mm">Individual Finalized Merit <span style="float:right">Page {PAGENO} of {nbpg}</span></div>');
 
-        $html = view('reports.pdf.merit-individual', [
+        $html = view($special ? 'reports.pdf.special-bcs-individual' : 'reports.pdf.merit-individual', [
+            'scores' => $tabulation,
             'result' => $result,
             'registration' => $registration,
             'preliminary' => $preliminary,

@@ -451,7 +451,16 @@ final class AllocationInputFreezeService
                 $meritPosition = null;
                 $meritSource = null;
 
-                if ($type === 'GG') {
+                if (\App\Services\SpecialBcs\SpecialBcs::active() && in_array($type, ['GG', 'TT'], true)) {
+                    $position = (int) ($technicalRanks->get((int) $merit->registration_id)?->get($code)?->cadre_merit_position ?? 0);
+                    if ($position < 1) {
+                        $skippedChoices++;
+                        continue;
+                    }
+                    $meritPosition = $position;
+                    $technicalPosition = $type === 'TT' ? $position : null;
+                    $meritSource = $type === 'TT' ? 'TECHNICAL_CADRE_MERIT' : 'GENERAL_MERIT';
+                } elseif ($type === 'GG') {
                     if ($generalPosition === null || ! (bool) $merit->general_merit_eligible) {
                         $skippedChoices++;
                         continue;
@@ -683,7 +692,7 @@ final class AllocationInputFreezeService
         }
 
         $written = WrittenProcessingState::query()->first();
-        if ($written?->status !== WrittenProcessingStatus::ResultFinalized || (bool) $written?->is_stale) {
+        if (! \App\Services\SpecialBcs\SpecialBcs::active() && ($written?->status !== WrittenProcessingStatus::ResultFinalized || (bool) $written?->is_stale)) {
             throw ValidationException::withMessages(['written' => 'Written result must be current and finalized before Allocation input freeze.']);
         }
 

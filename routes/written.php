@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureExaminationSelected;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware([EnsureExaminationSelected::class, ConfigureExaminationConnection::class])
+    ->middleware(\App\Http\Middleware\EnsureWrittenApplies::class)
     ->prefix('written')->name('written.')
     ->group(function (): void {
         Route::get('/', [WrittenController::class, 'index'])->name('index');

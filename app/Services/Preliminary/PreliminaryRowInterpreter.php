@@ -29,6 +29,11 @@ final class PreliminaryRowInterpreter
             }
         }
 
+        $special = \App\Services\SpecialBcs\SpecialBcs::rules();
+        if ($special !== null && $mark !== null && (float) $mark > $special['preliminary_full_mark']) {
+            $errors[] = 'Mark is above the configured Special BCS Preliminary full mark.';
+        }
+
         if ($mark !== null) {
             if ($statusText !== '') {
                 $warnings[] = 'Mark is present together with candidate_status text; mark is accepted and source status is preserved.';

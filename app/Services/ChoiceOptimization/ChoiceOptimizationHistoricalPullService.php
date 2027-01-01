@@ -24,8 +24,8 @@ final class ChoiceOptimizationHistoricalPullService
         $source = ChoiceOptimizationHistoricalSource::query()->findOrFail($sourceId);
 
         $writtenState = WrittenProcessingState::query()->first();
-        if (! $writtenState?->result_finalized_at || (bool) $writtenState->is_stale) {
-            throw new RuntimeException('Finalize a current, non-stale Written result before pulling Previous BCS data.');
+        if (\App\Services\SpecialBcs\SpecialBcs::active() ? ! \App\Services\SpecialBcs\SpecialBcs::preliminaryReady() : (! $writtenState?->result_finalized_at || (bool) $writtenState->is_stale)) {
+            throw new RuntimeException('Finalize the current '.\App\Services\Viva\VivaCandidateAuthority::label().' result before pulling Previous BCS data.');
         }
 
         $dataset = PreviousBcsRepositoryDataset::query()
@@ -68,9 +68,9 @@ final class ChoiceOptimizationHistoricalPullService
                 ->groupBy(fn (PreviousBcsRepositoryRow $row): string => $this->historicalCoreKey($row) ?? '__NO_CORE__')
                 ->except('__NO_CORE__');
 
-            $qualifiedRegistrationIds = WrittenResult::query()
-                ->where('status', 'active')
-                ->whereNotNull('written_qualified_track')
+            $qualifiedRegistrationIds = (\App\Services\SpecialBcs\SpecialBcs::active()
+                ? \App\Services\SpecialBcs\SpecialBcs::preliminaryPassed()
+                : WrittenResult::query()->where('status', 'active')->whereNotNull('written_qualified_track'))
                 ->pluck('registration_id')
                 ->filter()
                 ->map(fn ($id): int => (int) $id)

@@ -35,7 +35,10 @@ final class MeritGenerationService
             MeritCadreRank::query()->where('processing_run_id', $run->id)->delete();
             MeritResult::query()->where('processing_run_id', $run->id)->delete();
             $tabRun = (int) $run->source_snapshot['tabulation']['processing_run_id'];
-            $rows = TabulationResult::query()->where('processing_run_id', $tabRun)->orderBy('id')->get();
+            $special = isset($run->source_snapshot['special_choices']);
+            $rows = TabulationResult::query()->where('processing_run_id', $tabRun)
+                ->when($special, fn ($query) => $query->where('general_merit_eligible', true))
+                ->orderBy('id')->get();
             $run->update(['total_rows' => $rows->count()]);
             $common = $this->ranking->rank($rows, 'common', $run->ranking_rules['common'] ?? MeritRankingService::LEGACY);
             $general = $this->ranking->rank($rows, 'general', $run->ranking_rules['general'] ?? MeritRankingService::LEGACY);
@@ -57,14 +60,15 @@ final class MeritGenerationService
             // NOT a Merit dependency; Final Allocation Ready Choice decides actual competition later.
             $circularVersion = (int) $run->source_snapshot['circular']['version'];
             $entries = CircularEntry::query()->with(['bachelorSubjects', 'prsSubjects'])->where('version', $circularVersion)->where('status', 'active')->get();
-            $technicalEntries = $entries->filter(fn($entry): bool => (string) ($entry->cadre_type?->value ?? $entry->cadre_type) === 'TT')->groupBy(fn($entry) => (string) $entry->effective_code);
+            $technicalEntries = $entries->filter(fn($entry): bool => $special || (string) ($entry->cadre_type?->value ?? $entry->cadre_type) === 'TT')->groupBy(fn($entry) => (string) $entry->effective_code);
             $main = CadreMaster::query()->get(['cadre_code', 'cadre_abbr'])->keyBy(fn($m) => (string) $m->cadre_code);
             $sub = CadreSubMaster::query()->get(['sub_cadre_code', 'sub_cadre_abbr'])->keyBy(fn($m) => (string) $m->sub_cadre_code);
             $merits = MeritResult::query()->where('processing_run_id', $run->id)->whereNotNull('technical_merit_position')->get()->keyBy('registration_id');
             $registrations = Registration::query()->whereIn('id', $merits->keys())->get(['id', 'bachelor_subject_code', 'post_related_subject_code'])->keyBy('id');
+            $specialChoices = $special ? app(\App\Services\ChoiceOptimization\FinalAllocationReadyChoiceService::class)->effectiveMap() : [];
             $candidatesByCadre = [];
             foreach ($merits as $m) {
-                if (! $this->trackProjection->allows((string) $m->written_qualified_track, 'TT')) {
+                if (! $special && ! $this->trackProjection->allows((string) $m->written_qualified_track, 'TT')) {
                     continue;
                 }
                 $registration = $registrations->get((int) $m->registration_id);
@@ -72,7 +76,12 @@ final class MeritGenerationService
                     continue;
                 }
                 foreach ($technicalEntries as $code => $entryGroup) {
-                    $entry = $entryGroup->first(fn($candidateEntry): bool => $this->eligibleTechnicalEntry($candidateEntry, $registration));
+                    if ($special && ! in_array((string) $code, $specialChoices[(int) $m->registration_id] ?? [], true)) {
+                        continue;
+                    }
+                    $entry = $entryGroup->first(fn($candidateEntry): bool => $special
+                        ? \App\Services\SpecialBcs\SpecialBcs::academicEligible($candidateEntry, $registration)
+                        : $this->eligibleTechnicalEntry($candidateEntry, $registration));
                     if (! $entry) {
                         continue;
                     }
@@ -88,7 +97,7 @@ final class MeritGenerationService
                 foreach ($items as $item) {
                     $pos++;
                     $m = $item['merit'];
-                    $cadreRows[] = ['processing_run_id' => $run->id, 'processing_version' => $run->processing_version, 'merit_result_id' => $m->id, 'registration_id' => $m->registration_id, 'circular_entry_id' => $item['entry']->id, 'cadre_code' => (int) $code, 'cadre_abbr' => $item['abbr'], 'cadre_type' => 'TT', 'cadre_merit_position' => $pos, 'source_merit_position' => $item['source'], 'choice_position' => null, 'qualification_basis' => 'TECHNICAL_MERIT_AND_CIRCULAR_ELIGIBILITY', 'created_at' => $now];
+                    $cadreRows[] = ['processing_run_id' => $run->id, 'processing_version' => $run->processing_version, 'merit_result_id' => $m->id, 'registration_id' => $m->registration_id, 'circular_entry_id' => $item['entry']->id, 'cadre_code' => (int) $code, 'cadre_abbr' => $item['abbr'], 'cadre_type' => $special ? $item['entry']->cadre_type->value : 'TT', 'cadre_merit_position' => $pos, 'source_merit_position' => $item['source'], 'choice_position' => null, 'qualification_basis' => $special ? 'SPECIAL_MERIT_AND_ELIGIBLE_CHOICE' : 'TECHNICAL_MERIT_AND_CIRCULAR_ELIGIBILITY', 'created_at' => $now];
                     $allTech[$m->id][$item['abbr']] = $pos;
                 }
             }
@@ -104,6 +113,9 @@ final class MeritGenerationService
             foreach (['common', 'general', 'technical'] as $scope) {
                 $groups = $this->ranking->businessTieGroups($rows, $scope, $run->ranking_rules[$scope] ?? MeritRankingService::LEGACY);
                 $tieSummary[$scope] = ['groups' => count($groups), 'candidates' => array_sum(array_map('count', $groups))];
+            }
+            if ($special && ! $this->snapshots->equivalent($run->source_snapshot, $this->readiness->assertReady()['source_snapshot'])) {
+                throw new RuntimeException('Special BCS choice or score authority changed while ranking.');
             }
             $hash = $this->hasher->hash($run->id);
             $summary = ['total_rows' => $rows->count(), 'common_ranked_count' => count($common), 'general_ranked_count' => count($general), 'technical_ranked_count' => count($technical), 'cadre_rank_rows' => count($cadreRows), 'cadre_count' => count($candidatesByCadre), 'tie_review' => $tieSummary, 'dataset_hash' => $hash];

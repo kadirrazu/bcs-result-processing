@@ -29,6 +29,7 @@ final class VivaResultProcessingService
             throw new RuntimeException('Generate a current Viva reconciliation before processing Viva results.');
         }
 
+        VivaCandidateAuthority::verifySpecialPopulation();
         $total = VivaResult::query()->count();
         $run->update([
             'status' => 'running',

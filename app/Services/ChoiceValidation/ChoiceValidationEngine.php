@@ -195,6 +195,10 @@ final class ChoiceValidationEngine
     {
         $type = $entry->cadre_type instanceof CadreType ? $entry->cadre_type->value : (string) $entry->cadre_type;
 
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            return \App\Services\SpecialBcs\SpecialBcs::academicEligible($entry, $registration);
+        }
+
         // Revised workflow: Written surviving-track mismatch is NOT a Choice Validation
         // removal rule. Choice Validation preserves the otherwise-valid preference so
         // Historical Optimization can match against the current validated lineup.
@@ -218,6 +222,9 @@ final class ChoiceValidationEngine
     /** @param list<CircularEntry> $matches */
     private function reasonForIneligible(array $matches, Registration $registration): string
     {
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            return ChoiceValidationReason::BachelorSubjectMismatch->value;
+        }
         $bOk = false;
         $pOk = false;
         foreach ($matches as $entry) {

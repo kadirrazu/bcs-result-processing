@@ -29,9 +29,10 @@ final class TabulationIndividualPdfReport
     {
         $registration = Registration::query()->findOrFail($result->registration_id);
         $preliminary = $result->preliminary_result_id ? PreliminaryResult::query()->find($result->preliminary_result_id) : null;
-        $written = WrittenResult::query()->findOrFail($result->written_result_id);
+        $special = (bool) ($result->processing_flags['special_bcs'] ?? false);
+        $written = $special ? null : WrittenResult::query()->findOrFail($result->written_result_id);
         $viva = VivaResult::query()->findOrFail($result->viva_result_id);
-        $verificationRows = $this->verificationService->build($result, $registration, $preliminary, $written, $viva);
+        $verificationRows = $special ? [] : $this->verificationService->build($result, $registration, $preliminary, $written, $viva);
 
         $font = $this->fontResolver->resolve();
         $defaults = (new ConfigVariables)->getDefaults();
@@ -64,7 +65,8 @@ final class TabulationIndividualPdfReport
         $mpdf->SetTitle('Individual Finalized Tabulation - '.$result->reg);
         $mpdf->SetHTMLFooter('<div style="border-top:0.2mm solid #ccc;font-size:8pt;padding-top:1.5mm">Individual Finalized Tabulation <span style="float:right">Page {PAGENO} of {nbpg}</span></div>');
 
-        $html = view('reports.pdf.tabulation-individual', [
+        $html = view($special ? 'reports.pdf.special-bcs-individual' : 'reports.pdf.tabulation-individual', [
+            'scores' => $result,
             'result' => $result,
             'registration' => $registration,
             'preliminary' => $preliminary,

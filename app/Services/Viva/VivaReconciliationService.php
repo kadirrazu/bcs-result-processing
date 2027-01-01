@@ -140,11 +140,7 @@ final class VivaReconciliationService
     private function buildSummary(): array
     {
         $exam = DB::connection('exam');
-        $eligible = $exam->table('written_results')
-            ->where('status', 'active')
-            ->whereNotNull('written_qualified_track')
-            ->whereNotNull('finalized_at')
-            ->count();
+        $eligible = VivaCandidateAuthority::query()->count();
         $mapped = $exam->table('viva_candidate_mappings')->count();
         $board = $exam->table('viva_results')->count();
 
@@ -158,14 +154,15 @@ final class VivaReconciliationService
                 ->count();
         }
 
-        $trackSummary = $exam->table('written_results')
-            ->where('status', 'active')->whereNotNull('written_qualified_track')->whereNotNull('finalized_at')
+        $special = \App\Services\SpecialBcs\SpecialBcs::active();
+        $trackSummary = $special ? [] : VivaCandidateAuthority::query()
             ->selectRaw('written_qualified_track, COUNT(*) total')
             ->groupBy('written_qualified_track')->pluck('total', 'written_qualified_track')->map(fn ($v) => (int) $v)->all();
-
-        $categorySummary = $exam->table('written_results')
-            ->where('status', 'active')->whereNotNull('written_qualified_track')->whereNotNull('finalized_at')
-            ->selectRaw('cadre_category, COUNT(*) total')
+        $categoryQuery = VivaCandidateAuthority::query();
+        if ($special) {
+            $categoryQuery->join('registrations', 'registrations.id', '=', 'preliminary_results.registration_id');
+        }
+        $categorySummary = $categoryQuery->selectRaw('cadre_category, COUNT(*) total')
             ->groupBy('cadre_category')->pluck('total', 'cadre_category')->map(fn ($v) => (int) $v)->all();
 
         $directions = ['registration_only' => 0, 'viva_only' => 0];

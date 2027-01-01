@@ -11,7 +11,7 @@
 @else
 <div class="row row-cards mb-3">
 @foreach([
-'Written-qualified / Viva eligible'=>$run->eligible_count,
+\App\Services\Viva\VivaCandidateAuthority::label().'-qualified / Viva eligible'=>$run->eligible_count,
 'Mapped'=>$run->mapped_count,
 'Board data'=>$run->board_data_count,
 'Missing mapping'=>$run->missing_mapping_count,
@@ -28,7 +28,9 @@
 <div class="col-lg-6"><div class="card h-100"><div class="card-header"><h3 class="card-title">Operational Status</h3></div><div class="table-responsive"><table class="table card-table table-vcenter"><tbody><tr><td>ACTIVE</td><td class="text-end">{{ number_format($run->active_count) }}</td></tr><tr><td>CANCELLED</td><td class="text-end">{{ number_format($run->cancelled_count) }}</td></tr><tr><td>WITHHELD</td><td class="text-end">{{ number_format($run->withheld_count) }}</td></tr><tr><td>EXPELLED</td><td class="text-end">{{ number_format($run->expelled_count) }}</td></tr></tbody></table></div></div></div>
 </div>
 <div class="row row-cards">
+@unless(\App\Services\SpecialBcs\SpecialBcs::active())
 <div class="col-lg-6"><div class="card"><div class="card-header"><h3 class="card-title">Written Qualified Track</h3></div><div class="table-responsive"><table class="table card-table"><tbody>@foreach((array)$run->track_summary as $track=>$count)<tr><td>{{ $track }}</td><td class="text-end">{{ number_format($count) }}</td></tr>@endforeach</tbody></table></div></div></div>
+@endunless
 <div class="col-lg-6"><div class="card"><div class="card-header"><h3 class="card-title">Original Category</h3></div><div class="table-responsive"><table class="table card-table"><tbody>@foreach((array)$run->category_summary as $category=>$count)<tr><td>{{ [1=>'1 - GG',2=>'2 - TT',3=>'3 - GT'][(int)$category] ?? $category }}</td><td class="text-end">{{ number_format($count) }}</td></tr>@endforeach</tbody></table></div></div></div>
 </div>
 @endif

@@ -2,6 +2,9 @@
 
 @section('content')
 @php
+    $special = isset($run->source_snapshot['special_choices']);
+@endphp
+@php
     $trackBadge = static fn (string $track): string => match ($track) {
         'GG' => 'bg-blue-lt text-blue',
         'GN' => 'bg-azure-lt text-azure',
@@ -17,7 +20,7 @@
         default => '—',
     };
 @endphp
-<div class="page-header"><div class="container-xl"><div class="row align-items-center"><div class="col"><h2 class="page-title">Merit Review · Version {{ $run->processing_version }}</h2><div class="text-secondary">Unique sequential Common, General and Technical merit, plus Technical cadre-wise merit.</div></div><div class="col-auto d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('merit.index') }}">Back</a>@if($state->status==='finalized'&&!$state->is_stale&&$state->latest_run_id===$run->id)<a class="btn btn-outline-success" href="{{ route('merit.export.xlsx') }}">Export All XLSX</a>@endif</div></div></div></div>
+<div class="page-header"><div class="container-xl"><div class="row align-items-center"><div class="col"><h2 class="page-title">Merit Review · Version {{ $run->processing_version }}</h2><div class="text-secondary">{{ $special ? 'Special BCS Common Merit and post-wise merit based on eligible choices.' : 'Unique sequential Common, General and Technical merit, plus Technical cadre-wise merit.' }}</div></div><div class="col-auto d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('merit.index') }}">Back</a>@if($state->status==='finalized'&&!$state->is_stale&&$state->latest_run_id===$run->id)<a class="btn btn-outline-success" href="{{ route('merit.export.xlsx') }}">Export All XLSX</a>@endif</div></div></div></div>
 <div class="page-body"><div class="container-xl">
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($state->is_stale)<div class="alert alert-warning"><strong>STALE</strong> {{ $state->stale_reason }}</div>@endif
@@ -48,7 +51,7 @@
     <div class="card-header d-flex align-items-center">
         <div>
             <h3 class="card-title">Merit Tie Review</h3>
-            <div class="card-subtitle">Non-blocking Commission review after Grand Total → Written → Preliminary → Older DOB. Applies only to Common, General and Technical Merit.</div>
+            <div class="card-subtitle">{{ $special ? 'Commission review uses the configured Common Merit tie-break rules and compares the MCQ mark once.' : 'Non-blocking Commission review after Grand Total → Written → Preliminary → Older DOB. Applies only to Common, General and Technical Merit.' }}</div>
         </div>
         @if(in_array($state->status, ['review_ready', 'finalized'], true) && !$state->is_stale)
             <div class="ms-auto d-flex gap-2">
@@ -110,7 +113,7 @@
     </div>
 </div>
 
-<div class="card mb-3"><div class="card-header"><div><h3 class="card-title">Technical Cadre-wise Merit Lists</h3><div class="card-subtitle">Eligibility-based Technical cadre merit; candidate choice is not used in Merit Generation.</div></div></div><div class="card-body d-flex flex-wrap gap-2">@forelse($cadres as $c)<a class="btn btn-sm btn-outline-primary" href="{{ route('merit.cadre',['cadreCode'=>$c->cadre_code,'run'=>$run->id]) }}">{{ $c->cadre_code }} ({{ $c->cadre_abbr }}) - {{ number_format($c->candidate_count) }}</a>@empty<span class="text-secondary">No cadre-wise merit list generated.</span>@endforelse</div></div>
+<div class="card mb-3"><div class="card-header"><div><h3 class="card-title">{{ $special ? 'Post-wise Merit Lists' : 'Technical Cadre-wise Merit Lists' }}</h3><div class="card-subtitle">{{ $special ? 'Ranks use the final score and eligible Allocation Ready Choices.' : 'Eligibility-based Technical cadre merit; candidate choice is not used in Merit Generation.' }}</div></div></div><div class="card-body d-flex flex-wrap gap-2">@forelse($cadres as $c)<a class="btn btn-sm btn-outline-primary" href="{{ route('merit.cadre',['cadreCode'=>$c->cadre_code,'run'=>$run->id]) }}">{{ $c->cadre_code }} ({{ $c->cadre_abbr }}) - {{ number_format($c->candidate_count) }}</a>@empty<span class="text-secondary">No cadre-wise merit list generated.</span>@endforelse</div></div>
 
 <form class="card card-body mb-3">
     <input type="hidden" name="run" value="{{ $run->id }}">
@@ -118,6 +121,7 @@
         <div class="col-md-3">
             <input class="form-control" name="search" value="{{ $search }}" placeholder="Name, REG or USER">
         </div>
+        @unless($special)
         <div class="col-md-2">
             <select class="form-select" name="track">
                 <option value="">All Tracks</option>
@@ -128,6 +132,7 @@
                 @endforeach
             </select>
         </div>
+        @endunless
         <div class="col-md-2">
             <select class="form-select" name="scope">
                 <option value="">All Candidates</option>
@@ -163,12 +168,14 @@
         <tr>
             <th>Candidate</th>
             <th class="text-center">Category</th>
-            <th class="text-center">Track</th>
-            <th>Grand Total (G/T)</th>
+            @unless($special)<th class="text-center">Track</th>@endunless
+            @if($special)<th>Final Total</th>@else<th>Grand Total (G/T)</th>@endif
             <th class="text-center">Common</th>
-            <th class="text-center">General</th>
-            <th class="text-center">Technical</th>
-            <th style="width: 160px;">all_merit_tech</th>
+            @unless($special)
+                <th class="text-center">General</th>
+                <th class="text-center">Technical</th>
+            @endunless
+            <th style="width: 160px;">{{ $special ? 'Post-wise Merit' : 'all_merit_tech' }}</th>
             <th>Status</th>
             <th></th>
         </tr>
@@ -185,16 +192,24 @@
                 @php($originalCategory = $categoryCode($r->original_cadre_category))
                 <span class="badge {{ $trackBadge($originalCategory) }}">{{ $originalCategory }}</span>
             </td>
-            <td class="text-center">
-                <span class="badge {{ $trackBadge((string)$r->written_qualified_track) }}">{{ strtoupper((string)$r->written_qualified_track) }}</span>
-            </td>
+            @unless($special)
+                <td class="text-center">
+                    <span class="badge {{ $trackBadge((string)$r->written_qualified_track) }}">{{ strtoupper((string)$r->written_qualified_track) }}</span>
+                </td>
+            @endunless
             <td class="text-nowrap">
+                @if($special)
+                    <strong>{{ number_format((float) $r->general_grand_total, 2) }}</strong>
+                @else
                 <div><span class="text-secondary small">General</span> <strong>{{ $r->general_grand_total !== null ? number_format((float) $r->general_grand_total, 2) : '—' }}</strong></div>
                 <div><span class="text-secondary small">Technical</span> <strong>{{ $r->technical_grand_total !== null ? number_format((float) $r->technical_grand_total, 2) : '—' }}</strong></div>
+                @endif
             </td>
             <td class="text-center">{{ $r->common_merit_position ?? '—' }}</td>
+            @unless($special)
             <td class="text-center">{{ $r->general_merit_position ?? '—' }}</td>
             <td class="text-center">{{ $r->technical_merit_position ?? '—' }}</td>
+            @endunless
             <td style="width:160px; max-width:160px;">
                 @php($allMeritTechDisplay = \App\Models\MeritResult::allMeritTechJson($r->all_merit_tech))
                 <code class="d-block text-wrap" style="white-space: normal; overflow-wrap: anywhere;">{{ $allMeritTechDisplay === '[]' ? '-' : $allMeritTechDisplay }}</code>
@@ -207,7 +222,7 @@
             </td>
         </tr>
     @empty
-        <tr><td colspan="10" class="text-center text-secondary py-4">No Merit rows match the selected filters.</td></tr>
+        <tr>@if($special)<td colspan="7" @else<td colspan="10" @endif class="text-center text-secondary py-4">No Merit rows match the selected filters.</td></tr>
     @endforelse
     </tbody>
 </table>

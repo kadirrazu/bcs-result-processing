@@ -88,6 +88,48 @@
         @error('age_calculation_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 
+    @php($specialSettings = \App\Services\SpecialBcs\SpecialBcs::settings($examination ?? null))
+    <fieldset id="special-bcs-settings" class="col-12" @if(old('bcs_type', $examination->bcs_type?->value ?? '') !== 'SPECIAL') hidden disabled @endif>
+        <legend class="h4">Special BCS Marks</legend>
+        <div class="row g-3">
+            @foreach([
+                'preliminary_full_mark' => 'Preliminary / MCQ Full Mark',
+                'viva_full_mark' => 'Viva Full Mark',
+                'viva_pass_percent' => 'Viva Pass %',
+                'mental_ability_full_mark' => 'Mental Ability Full Mark',
+                'mental_ability_pass_percent' => 'Mental Ability Pass %',
+            ] as $key => $label)
+                <div class="col-md-4">
+                    <label for="special-{{ $key }}" class="form-label">{{ $label }}</label>
+                    <input id="special-{{ $key }}" class="form-control" type="number" step="0.01"
+                           name="special_bcs_settings[{{ $key }}]" value="{{ old('special_bcs_settings.'.$key, $specialSettings[$key]) }}"
+                           min="{{ str_ends_with($key, '_percent') ? 0 : 0.01 }}" max="{{ str_ends_with($key, '_percent') ? 100 : 1000 }}">
+                    @error('special_bcs_settings.'.$key)<div class="text-danger small">{{ $message }}</div>@enderror
+                </div>
+            @endforeach
+            <div class="col-md-4">
+                <label class="form-check">
+                    <input type="hidden" name="special_bcs_settings[mental_ability_enabled]" value="0">
+                    <input class="form-check-input" id="special-mental-enabled" type="checkbox" name="special_bcs_settings[mental_ability_enabled]" value="1"
+                           @checked(old('special_bcs_settings.mental_ability_enabled', $specialSettings['mental_ability_enabled']))>
+                    <span class="form-check-label">Mental Ability Test</span>
+                </label>
+                <div>Total Full Mark <output id="special-total">{{ $specialSettings['total_full_mark'] }}</output></div>
+            </div>
+        </div>
+    </fieldset>
+
+    <div class="col-12">
+        <label class="form-check form-switch mt-2">
+            <input type="hidden" name="non_cadre_enabled" value="0">
+            <input id="non_cadre_enabled" class="form-check-input" type="checkbox" name="non_cadre_enabled" value="1"
+                   @checked(old('non_cadre_enabled', $editing ? $examination->hasNonCadreProcessing() : true))>
+            <span class="form-check-label fw-semibold">Enable Non-Cadre Processing</span>
+        </label>
+        <div class="form-hint">Show Non-Cadre Processing for this examination.</div>
+        @error('non_cadre_enabled')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+    </div>
+
     <div class="col-12">
         <label class="form-check form-switch mt-2">
             <input type="hidden" name="is_completed" value="0">
@@ -103,6 +145,20 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const bcsType = document.getElementById('bcs_type');
+    const specialFields = document.getElementById('special-bcs-settings');
+    const mentalEnabled = document.getElementById('special-mental-enabled');
+    const marks = key => Number(document.getElementById('special-' + key).value || 0);
+    const refreshSpecial = () => {
+        specialFields.hidden = specialFields.disabled = bcsType.value !== 'SPECIAL';
+        document.getElementById('special-total').value = (
+            marks('preliminary_full_mark') + marks('viva_full_mark') + (mentalEnabled.checked ? marks('mental_ability_full_mark') : 0)
+        ).toFixed(2).replace(/\.00$/, '');
+    };
+    bcsType.addEventListener('change', refreshSpecial);
+    specialFields.addEventListener('input', refreshSpecial);
+    refreshSpecial();
+
     const completed = document.getElementById('is_completed');
     if (!completed) return;
 

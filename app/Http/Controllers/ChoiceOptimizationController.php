@@ -558,9 +558,9 @@ final class ChoiceOptimizationController extends Controller
 
         $writtenState = WrittenProcessingState::query()->first();
         abort_unless(
-            $writtenState?->result_finalized_at && ! (bool) $writtenState->is_stale,
+            \App\Services\SpecialBcs\SpecialBcs::active() ? \App\Services\SpecialBcs\SpecialBcs::preliminaryReady() : ($writtenState?->result_finalized_at && ! (bool) $writtenState->is_stale),
             409,
-            'Finalize a current, non-stale Written result before pulling Previous BCS data.'
+            'Finalize the current '.\App\Services\Viva\VivaCandidateAuthority::label().' result before pulling Previous BCS data.'
         );
 
         $bcsNumbers = collect($validated['bcs_numbers'])

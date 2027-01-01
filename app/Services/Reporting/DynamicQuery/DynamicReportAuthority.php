@@ -103,7 +103,7 @@ final class DynamicReportAuthority
             }
         }
 
-        if (in_array('written', $sources, true)) {
+        if (in_array('written', $sources, true) && ! \App\Services\SpecialBcs\SpecialBcs::active()) {
             $state = WrittenProcessingState::query()->find(1);
             $status = $state?->status instanceof WrittenProcessingStatus ? $state->status->value : (string) ($state?->status ?? '');
             if ($state && $status === WrittenProcessingStatus::ResultFinalized->value && ! $state->is_stale && $state->latest_processing_run_id) {

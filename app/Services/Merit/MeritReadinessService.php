@@ -53,6 +53,27 @@ final class MeritReadinessService
             $checks['tabulation'] = ['ready' => false, 'label' => 'Tabulation', 'detail' => $this->message($e)];
         }
 
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            $checks['tabulation']['label'] = 'Special BCS final scores';
+            try {
+                $state = \App\Models\ChoiceOptimizationProcessingState::query()->first();
+                if (! $state || $state->status !== 'finalized' || $state->is_stale || ! $state->dataset_hash) {
+                    throw new \RuntimeException('Finalize current Choice Optimization before ranking candidates by post.');
+                }
+                $hash = (string) $state->dataset_hash;
+                if ($verifyHashes && ! hash_equals($hash, app(\App\Services\ChoiceOptimization\ChoiceOptimizationHistoricalChoiceService::class)->outputHashFromDatabase())) {
+                    throw new \RuntimeException('Finalized Choice Optimization data changed. Reprocess it before generating Merit.');
+                }
+                $snapshot['special_choices'] = [
+                    'dataset_hash' => app(\App\Services\ChoiceOptimization\FinalAllocationReadyChoiceService::class)->datasetHash($hash),
+                    'validation_version' => (int) data_get($state->source_snapshot, 'choice_validation_version'),
+                ];
+                $checks['special_choices'] = ['ready' => true, 'label' => 'Allocation Ready Choice', 'detail' => 'Post eligibility uses the current finalized choices.'];
+            } catch (Throwable $e) {
+                $checks['special_choices'] = ['ready' => false, 'label' => 'Allocation Ready Choice', 'detail' => $this->message($e)];
+            }
+        }
+
         return ['ready' => collect($checks)->every(fn(array $check): bool => $check['ready']), 'checks' => $checks, 'source_snapshot' => $snapshot, 'hash_verification_mode' => $verifyHashes ? 'STRICT_LIVE_HASH_VERIFICATION' : 'STORED_FINALIZED_HASH_STATUS'];
     }
 

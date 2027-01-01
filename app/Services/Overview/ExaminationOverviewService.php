@@ -4,7 +4,6 @@ namespace App\Services\Overview;
 
 use App\Models\AllocationProcessingState;
 use App\Models\AllocationResultDispositionState;
-use App\Models\VivaResult;
 use App\Models\ChoiceOptimizationEffectiveChoice;
 use App\Models\ChoiceOptimizationProcessingState;
 use App\Models\ChoiceValidationProcessingState;
@@ -15,9 +14,13 @@ use App\Models\PreliminaryResult;
 use App\Models\Registration;
 use App\Models\TabulationProcessingState;
 use App\Models\VivaProcessingState;
+use App\Models\VivaResult;
 use App\Models\WrittenProcessingState;
 use App\Models\WrittenResult;
 use App\Services\Allocation\AllocationA6ReadinessService;
+use App\Services\SpecialBcs\MentalAbilityResults;
+use App\Services\SpecialBcs\SpecialBcs;
+use Illuminate\Support\Facades\DB;
 
 /** Lightweight current-examination operational overview. */
 final class ExaminationOverviewService
@@ -78,6 +81,7 @@ final class ExaminationOverviewService
         $allocation = AllocationProcessingState::query()->find(1);
         $a6 = $this->a6Readiness->inspect();
 
+        $specialRules = SpecialBcs::rules();
         $modules = [
             $this->module('Registration', 'registrations.index', ($registration?->total ?? 0) > 0 ? 'data_available' : 'not_started', false, [
                 'Total' => (int) ($registration?->total ?? 0),
@@ -90,9 +94,14 @@ final class ExaminationOverviewService
                 'PHC' => (int) ($registration?->quota_phc ?? 0),
             ]),
             $this->stateModule('Preliminary', 'preliminary.index', $preliminary, $this->preliminaryStats($preliminary, $preliminaryQuota)),
-            $this->stateModule('Written', 'written.index', $written, $this->writtenStats($written, $writtenQuota)),
+            ...($specialRules !== null ? [] : [
+                $this->stateModule('Written', 'written.index', $written, $this->writtenStats($written, $writtenQuota)),
+            ]),
             $this->stateModule('Viva', 'viva.index', $viva, $this->vivaStats($viva, $vivaFlags)),
-            $this->stateModule('Tabulation', 'tabulation.index', $tabulation, (array) ($tabulation?->summary ?? [])),
+            ...(($specialRules['mental_ability_enabled'] ?? false) ? [$this->mentalAbilityModule($specialRules)] : []),
+            ...($specialRules !== null ? [] : [
+                $this->stateModule('Tabulation', 'tabulation.index', $tabulation, (array) ($tabulation?->summary ?? [])),
+            ]),
             $this->stateModule('Circular', 'circular.index', $circular, (array) ($circular?->summary ?? [])),
             $this->stateModule('Merit', 'merit.index', $merit, (array) ($merit?->summary ?? [])),
             $this->stateModule('Choice Validation', 'choice-validation.index', $choice, (array) ($choice?->summary ?? [])),
@@ -106,6 +115,35 @@ final class ExaminationOverviewService
             'stale_count' => collect($modules)->where('stale', true)->count(),
             'not_started_count' => collect($modules)->where('status_key', 'not_started')->count(),
         ];
+    }
+
+    private function mentalAbilityModule(array $rules): array
+    {
+        $preliminaryId = MentalAbilityResults::currentPreliminaryId();
+        if ($preliminaryId === null) {
+            return $this->module('Mental Ability Test', 'special-bcs.mental-ability', 'awaiting_preliminary', false, []);
+        }
+
+        $population = SpecialBcs::preliminaryPassed();
+        $eligible = (clone $population)->count();
+        $summary = DB::connection('exam')->table(MentalAbilityResults::TABLE)
+            ->where('preliminary_finalization_run_id', $preliminaryId)
+            ->whereIn('registration_id', $population->select('registration_id'))
+            ->selectRaw('COUNT(*) AS imported, COUNT(mark) AS appeared')
+            ->selectRaw('COUNT(CASE WHEN mark >= ? THEN 1 END) AS passed', [MentalAbilityResults::passMark($rules)])
+            ->first();
+        $imported = (int) $summary->imported;
+        $appeared = (int) $summary->appeared;
+        $passed = (int) $summary->passed;
+
+        return $this->module('Mental Ability Test', 'special-bcs.mental-ability', $imported === $eligible ? 'complete' : 'awaiting_marks', false, [
+            'Eligible' => $eligible,
+            'Imported' => $imported,
+            'Passed' => $passed,
+            'Failed' => $appeared - $passed,
+            'Absent' => $imported - $appeared,
+            'Pending' => $eligible - $imported,
+        ]);
     }
 
     /** @param array<string,mixed> $stats */

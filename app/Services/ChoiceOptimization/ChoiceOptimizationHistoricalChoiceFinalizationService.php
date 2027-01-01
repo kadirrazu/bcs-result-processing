@@ -55,7 +55,9 @@ final class ChoiceOptimizationHistoricalChoiceFinalizationService
             $includeGoogleForm = (bool) ($components['google_form'] ?? false);
             $previousBcsSourceIds = array_values(array_map('intval', (array) ($components['previous_bcs_source_ids'] ?? [])));
             $googleFormBatchId = isset($components['google_form_batch_id']) ? (int) $components['google_form_batch_id'] : null;
-            if (($components['written_track_filter'] ?? null) !== true || ($components['written_track_filter_order'] ?? null) !== 'LAST') {
+            $special = \App\Services\SpecialBcs\SpecialBcs::active();
+            if (($components['written_track_filter'] ?? null) !== ! $special
+                || ($components['written_track_filter_order'] ?? null) !== ($special ? 'NOT_APPLICABLE' : 'LAST')) {
                 throw new RuntimeException('Mandatory final Written-track Filter component is missing or not configured LAST. Re-process Choice Optimization.');
             }
 
@@ -137,6 +139,10 @@ final class ChoiceOptimizationHistoricalChoiceFinalizationService
                 'A new finalized Choice Optimization authority is current. Allocation inputs frozen from an older choice authority must be re-frozen.',
                 $actorId,
             );
+
+            if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+                $this->downstream->markMerit('choice_optimization', 'Special BCS post-wise merit must use the current finalized choices.');
+            }
 
             return $finalizedState;
         } catch (\Throwable $e) {

@@ -16,7 +16,9 @@ final class TabulationRunService
     public function create(User $actor):TabulationProcessingRun
     {
         $ready=$this->readiness->inspect();
-        if(! $ready['ready'])throw ValidationException::withMessages(['tabulation'=>'Registration, Preliminary, Written and Viva must all be finalized/current before Tabulation can start.']);
+        if(! $ready['ready'])throw ValidationException::withMessages(['tabulation'=>isset($ready['source_snapshot']['special_bcs'])
+            ? collect($ready['checks'])->reject(fn ($check) => $check['ready'])->pluck('detail')->implode(' ')
+            : 'Registration, Preliminary, Written and Viva must all be finalized/current before Tabulation can start.']);
         if(TabulationProcessingRun::query()->whereIn('status', ['queued', 'running'])->exists())throw ValidationException::withMessages(['tabulation'=>'A Tabulation generation run is already active.']);
 
         return DB::connection('exam')->transaction(function () use ($actor, $ready) {

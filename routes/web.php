@@ -46,6 +46,7 @@ Route::middleware('auth')->group(function () {
         require __DIR__.'/preliminary.php';
         require __DIR__.'/written.php';
         require __DIR__.'/viva.php';
+        require __DIR__.'/special-bcs.php';
         require __DIR__.'/circular.php';
         require __DIR__.'/choice-validation.php';
         require __DIR__.'/tabulation.php';

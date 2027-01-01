@@ -98,6 +98,11 @@ final class PreliminaryResultEditService
             ]);
         });
 
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            app(\App\Services\Dependencies\DownstreamStalePropagationService::class)
+                ->propagate('preliminary', 'The Special BCS Preliminary authority changed.');
+        }
+
         $result->refresh();
         $after = $this->snapshot($result);
 

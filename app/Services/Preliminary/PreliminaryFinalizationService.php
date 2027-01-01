@@ -75,6 +75,11 @@ final class PreliminaryFinalizationService
         $state->update(['status' => PreliminaryProcessingStatus::ResultFinalizing->value]);
 
         try {
+            if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+                app(\App\Services\Dependencies\DownstreamStalePropagationService::class)
+                    ->propagate('preliminary', 'The Special BCS Preliminary authority changed.');
+            }
+
             // Each phase is committed separately so progress stays visible to browser polling.
             // Official result pages remain locked until the processing state is RESULT_FINALIZED.
             $this->updateProgress($run, 4, 0, 'Resetting previous derived result state');

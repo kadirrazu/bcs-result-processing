@@ -3,7 +3,7 @@
 namespace App\Services\Viva;
 
 use App\Models\VivaImportBatch;
-use App\Models\WrittenProcessingState;
+use App\Services\SpecialBcs\SpecialBcs;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -13,19 +13,22 @@ final class VivaMappingValidationService
     public function validate(int $batchId): VivaImportBatch
     {
         $batch=VivaImportBatch::query()->where('import_type', 'mapping')->findOrFail($batchId);
-        $state=WrittenProcessingState::query()->first();
-        if(! $state?->result_finalized_at || $state->is_stale) throw new RuntimeException('The current Written result must be finalized before Viva candidate mapping can be validated.');
+        if (! VivaCandidateAuthority::ready()) {
+            throw new RuntimeException('Finalize the current '.VivaCandidateAuthority::label().' result before validating Viva mapping.');
+        }
+        $special = SpecialBcs::active();
         $batch->update(['status'=>'validating', 'failure_message'=>null, 'processed_rows'=>0, 'valid_rows'=>0, 'warning_rows'=>0, 'invalid_rows'=>0, 'identity_conflict_rows'=>0, 'progress_percent'=>0, 'finished_at'=>null]);
         try {
             $total=(int) $batch->staged_rows;
             $done=$valid=$invalid=$conflicts=0;
             $chunk=max(500, (int) config('viva.mapping_validation_chunk_size', 3000));
-            DB::connection('exam')->table('viva_mapping_import_staging')->where('batch_id', $batchId)->orderBy('id')->chunkById($chunk, function ($rows) use ($batch, $total, &$done, &$valid, &$invalid, &$conflicts) {
+            DB::connection('exam')->table('viva_mapping_import_staging')->where('batch_id', $batchId)->orderBy('id')->chunkById($chunk, function ($rows) use ($batch, $total, $special, &$done, &$valid, &$invalid, &$conflicts) {
                 $regs=$rows->pluck('reg')->filter()->unique()->values()->all();
                 $users=$rows->pluck('user_id')->filter()->unique()->values()->all();
                 $codes=$rows->pluck('code')->filter()->unique()->values()->all();
                 $registrations=DB::connection('exam')->table('registrations')->whereIn('reg', $regs)->orWhereIn('user_id', $users)->where('status', 'active')->get(['id', 'reg', 'user_id'])->keyBy('reg');
-                $written=DB::connection('exam')->table('written_results')->whereIn('reg', $regs)->where('status', 'active')->whereNotNull('written_qualified_track')->whereNotNull('finalized_at')->get(['id', 'registration_id', 'reg', 'user_id', 'written_qualified_track'])->keyBy('reg');
+                $written = VivaCandidateAuthority::query()->whereIn('reg', $regs)
+                    ->get(['id', 'registration_id', 'reg', 'user_id'])->keyBy('reg');
                 $dupes=DB::connection('exam')->table('viva_mapping_import_staging')->select('code', DB::raw('COUNT(*) c'))->where('batch_id', $batch->id)->whereIn('code', $codes)->whereNotNull('code')->groupBy('code')->having('c', '>', 1)->pluck('c', 'code');
                 $existing=DB::connection('exam')->table('viva_candidate_mappings')->whereIn('code', $codes)->get(['registration_id', 'code'])->keyBy('code');
                 $updates=[];
@@ -48,11 +51,11 @@ final class VivaMappingValidationService
                         $status='identity_conflict';
                     }
                     $wr=$written->get($reg);
-                    if(! $wr || (string) $wr->user_id!==$user)$errors[]='Candidate is not in the current finalized Written-qualified result.';
+                    if(! $wr || (string) $wr->user_id!==$user)$errors[]='Candidate is not in the current finalized '.VivaCandidateAuthority::label().'-qualified result.';
                     $ex=$existing->get($code);
                     if($ex && $registration && (int) $ex->registration_id!==(int) $registration->id)$errors[]='This Viva code is already assigned to another candidate.';
                     if($errors&&$status!=='identity_conflict')$status='invalid';
-                    $updates[]=['id'=>$r->id, 'batch_id'=>$r->batch_id, 'source_row'=>$r->source_row, 'raw_payload'=>$r->raw_payload, 'registration_id'=>$registration?->id, 'written_result_id'=>$wr?->id, 'user_id'=>$r->user_id, 'reg'=>$r->reg, 'code'=>$r->code, 'validation_status'=>$status, 'validation_errors'=>$errors ? json_encode($errors, JSON_UNESCAPED_UNICODE) : null, 'validation_warnings'=>null, 'updated_at'=>$ts];
+                    $updates[]=['id'=>$r->id, 'batch_id'=>$r->batch_id, 'source_row'=>$r->source_row, 'raw_payload'=>$r->raw_payload, 'registration_id'=>$registration?->id, 'written_result_id'=>$special ? null : $wr?->id, 'user_id'=>$r->user_id, 'reg'=>$r->reg, 'code'=>$r->code, 'validation_status'=>$status, 'validation_errors'=>$errors ? json_encode($errors, JSON_UNESCAPED_UNICODE) : null, 'validation_warnings'=>null, 'updated_at'=>$ts];
                     if($status==='valid')$valid++;
                     elseif($status==='identity_conflict')$conflicts++;
                     else$invalid++;

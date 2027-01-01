@@ -73,6 +73,18 @@ final class MeritController extends Controller
         $this->authorize('process', MeritResult::class);
         $examId = $context->currentId();
         abort_if($examId === null, 409, 'No examination selected.');
+        if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+            $checks = app(MeritReadinessService::class)->inspect()['checks'];
+            unset($checks['tabulation']);
+            if (collect($checks)->contains(fn ($check) => ! $check['ready'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['merit' => 'Finalize Circular and Choice Optimization before generating Special BCS Merit.']);
+            }
+            $scores = app(\App\Services\Tabulation\TabulationRunService::class)->create($request->user());
+            $scores->update(['rule_snapshot' => [...$scores->rule_snapshot, 'generate_special_merit' => true]]);
+            \App\Jobs\ProcessTabulation::dispatch($examId, $scores->id, (int) $request->user()->id);
+
+            return redirect()->route('tabulation.run.show', $scores)->with('success', 'Special BCS Final Merit queued.');
+        }
         $run = $service->create($request->user());
         ProcessMeritGeneration::dispatch($examId, $run->id);
 
@@ -248,7 +260,8 @@ final class MeritController extends Controller
             'Unmapped post-related subject code',
         );
         $preliminary = $tabulation->preliminary_result_id ? PreliminaryResult::query()->find($tabulation->preliminary_result_id) : null;
-        $written = WrittenResult::query()->findOrFail($tabulation->written_result_id);
+        $special = (bool) ($tabulation->processing_flags['special_bcs'] ?? false);
+        $written = $special ? null : WrittenResult::query()->findOrFail($tabulation->written_result_id);
         $viva = VivaResult::query()->findOrFail($tabulation->viva_result_id);
 
         $choiceVersion = (int) data_get($result->run?->source_snapshot, 'choice_validation.validation_version', 0);
@@ -282,6 +295,10 @@ final class MeritController extends Controller
 
         $originalChoiceAbbrs = array_map($abbrFor, $originalChoiceCodes);
         $validatedChoiceAbbrs = array_map($abbrFor, $validatedChoiceCodes);
+
+        if ($special) {
+            return view('special-bcs.individual', ['scores' => $tabulation, 'merit' => $result, 'registration' => $registration]);
+        }
 
         return view('merit.show', compact(
             'result',
@@ -356,7 +373,9 @@ final class MeritController extends Controller
         File::ensureDirectoryExists($dir);
         $path = $dir.'/merit-final-v'.$run->processing_version.'-'.now()->format('Ymd-His').'.xlsx';
 
-        $rows = (function () use ($run) {
+        $special = isset($run->source_snapshot['special_choices']);
+        $mental = $special && (\App\Services\SpecialBcs\SpecialBcs::rules()['mental_ability_enabled'] ?? false);
+        $rows = (function () use ($run, $special, $mental) {
             $q = DB::connection('exam')->table('merit_results as m')
                 ->leftJoin('registrations as r', 'r.id', '=', 'm.registration_id')
                 ->leftJoin('tabulation_results as t', 't.id', '=', 'm.tabulation_result_id')
@@ -368,7 +387,7 @@ final class MeritController extends Controller
                     'm.*',
                     'r.name',
                     't.general_grand_total',
-                    't.technical_grand_total',
+                    't.technical_grand_total', 't.preliminary_mark', 't.viva_mark', 't.processing_flags',
                 );
 
             foreach ($q->cursor() as $row) {
@@ -379,6 +398,17 @@ final class MeritController extends Controller
                     default => '',
                 };
 
+                if ($special) {
+                    $flags = json_decode($row->processing_flags ?? '{}', true);
+                    yield [
+                        $row->reg, $row->user_id, $row->name, $row->preliminary_mark, $row->viva_mark,
+                        ...($mental ? [$flags['mental_ability_mark'] ?? null] : []),
+                        $row->general_grand_total, $row->common_merit_position,
+                        MeritResult::allMeritTechJson($row->all_merit_tech), $row->processing_version,
+                    ];
+
+                    continue;
+                }
                 yield [
                     $row->reg,
                     $row->user_id,
@@ -402,10 +432,12 @@ final class MeritController extends Controller
             'Dataset Hash' => $state->dataset_hash,
             'Total Rows' => $run->total_rows,
             'Common Ranked' => $run->common_ranked_count,
-            'General Ranked' => $run->general_ranked_count,
-            'Technical Ranked' => $run->technical_ranked_count,
+            ...($special ? [] : ['General Ranked' => $run->general_ranked_count, 'Technical Ranked' => $run->technical_ranked_count]),
             'Cadre-wise Rank Rows' => $run->cadre_rank_rows,
-        ], [
+        ], $special ? [
+            'REG', 'USER', 'Name', 'MCQ Mark', 'Viva Mark', ...($mental ? ['Mental Ability Mark'] : []),
+            'Final Total', 'Common Merit', 'Post-wise Merit', 'Version',
+        ] : [
             'REG',
             'USER',
             'Name',

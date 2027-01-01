@@ -32,8 +32,12 @@ class ExaminationConnectionManager
         abort_unless($examination->isSelectable(), 422, 'This examination cannot be used.');
 
         $connectionName = $this->connectionName();
+        $configuration = $this->buildConfiguration($examination);
+        if ($examination->bcs_type === \App\Enums\ExaminationType::Special) {
+            $configuration['special_bcs_rules'] = \App\Services\SpecialBcs\SpecialBcs::settings($examination);
+        }
         $this->database->purge($connectionName);
-        config(["database.connections.{$connectionName}" => $this->buildConfiguration($examination)]);
+        config(["database.connections.{$connectionName}" => $configuration]);
 
         return $this->database->connection($connectionName);
     }

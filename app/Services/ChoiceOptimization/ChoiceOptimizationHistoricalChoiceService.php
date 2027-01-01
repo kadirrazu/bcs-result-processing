@@ -118,7 +118,9 @@ final class ChoiceOptimizationHistoricalChoiceService
                 // this final Allocation-ready projection so historical matching can see
                 // otherwise-valid preferences from a non-surviving Written side.
                 $postHistoricalCodes = array_values($result['final']);
-                $trackProjection = $this->trackProjection->project(
+                $trackProjection = \App\Services\SpecialBcs\SpecialBcs::active()
+                    ? ['final' => $postHistoricalCodes, 'removed' => [], 'details' => []]
+                    : $this->trackProjection->project(
                     $postHistoricalCodes,
                     $inputRow['written_track'] ?? null,
                     $circularEntries,
@@ -186,8 +188,9 @@ final class ChoiceOptimizationHistoricalChoiceService
                     'secondary_choice' => $includeSecondaryChoice,
                     'previous_bcs' => $includePreviousBcs,
                     'google_form' => $includeGoogleForm,
-                    'written_track_filter' => true,
-                    'written_track_filter_order' => 'LAST',
+                    ...(\App\Services\SpecialBcs\SpecialBcs::active()
+                        ? ['written_track_filter' => false, 'written_track_filter_order' => 'NOT_APPLICABLE']
+                        : ['written_track_filter' => true, 'written_track_filter_order' => 'LAST']),
                     'previous_bcs_source_ids' => array_values(array_map('intval', $previousBcsSourceIds)),
                     'google_form_batch_id' => $googleFormBatchId,
                 ],
@@ -246,7 +249,7 @@ final class ChoiceOptimizationHistoricalChoiceService
                             'google_form_source_rows' => (int) $consolidationSummary['google_form_source_rows'],
                             'previous_bcs_selected' => $includePreviousBcs,
                             'google_form_selected' => $includeGoogleForm,
-                            'written_track_filter' => true,
+                            'written_track_filter' => ! \App\Services\SpecialBcs\SpecialBcs::active(),
                             'google_form_enabled' => (bool) $consolidationSummary['google_form_enabled'],
                             'processed_at' => $now->toIso8601String(),
                         ],
@@ -269,7 +272,7 @@ final class ChoiceOptimizationHistoricalChoiceService
                         'warning_candidates' => $warningCount,
                         'previous_bcs_selected' => $includePreviousBcs,
                         'google_form_selected' => $includeGoogleForm,
-                        'written_track_filter' => true,
+                        'written_track_filter' => ! \App\Services\SpecialBcs\SpecialBcs::active(),
                         'written_track_filtered_candidates' => $trackFilteredCount,
                         'no_choice_after_written_track_filter_candidates' => $trackEmptyCount,
                         'consolidated_recommendations' => (int) $consolidationSummary['total'],

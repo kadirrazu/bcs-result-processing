@@ -38,7 +38,8 @@ final class VivaInternalResultExportService
         $filename = 'internal-viva-'.$scope.'-'.now()->format('Ymd-His').'.xlsx';
         $path = $directory.'/'.$filename;
 
-        $rows = (function () use ($query): \Generator {
+        $special = \App\Services\SpecialBcs\SpecialBcs::active();
+        $rows = (function () use ($query, $special): \Generator {
             foreach ($query->cursor() as $row) {
                 $status = $row->status instanceof \BackedEnum ? $row->status->value : (string) $row->status;
                 $result = $row->viva_result_status instanceof \BackedEnum ? $row->viva_result_status->value : (string) $row->viva_result_status;
@@ -48,7 +49,7 @@ final class VivaInternalResultExportService
                     (string) ($row->name ?? ''),
                     (string) $row->code,
                     (string) $row->cadre_category,
-                    (string) $row->written_qualified_track,
+                    $special ? 'Preliminary PASS' : (string) $row->written_qualified_track,
                     $row->viva_date?->format('Y-m-d'),
                     (string) $row->member_id,
                     $row->attendance_status === 'absent' ? 'ABS' : (float) $row->mark,
@@ -75,7 +76,7 @@ final class VivaInternalResultExportService
             ],
             [
                 'USER ID', 'REGISTRATION NUMBER', 'NAME', 'VIVA CODE', 'CATEGORY',
-                'WRITTEN QUALIFIED TRACK', 'VIVA DATE', 'MEMBER ID', 'VIVA MARK / ABS',
+                $special ? 'VIVA ELIGIBILITY' : 'WRITTEN QUALIFIED TRACK', 'VIVA DATE', 'MEMBER ID', 'VIVA MARK / ABS',
                 'ADMINISTRATIVE STATUS', 'VIVA RESULT', 'FAIL REASON', 'QUOTA MISMATCH',
                 'INVALID FLAG', 'ISSUE FLAG', 'HIGH MARK REVIEW', 'PROCESSING VERSION',
             ],

@@ -9,6 +9,20 @@
             'Non-Cadre Processing' => ['Non Cadre Processing'],
         ];
 
+        if (! $activeExamination->hasNonCadreProcessing()) {
+            unset($workspaceGroups['Non-Cadre Processing']);
+            $workspaceItems = $workspaceItems->reject(fn (array $item): bool => ($item['route'] ?? null) === 'non-cadre.index');
+        }
+
+        if ($activeExamination->bcs_type === \App\Enums\ExaminationType::Special) {
+            $workspaceGroups['Core Processing'] = ['Registrations', 'Preliminary', 'Viva'];
+            if (\App\Services\SpecialBcs\SpecialBcs::settings($activeExamination)['mental_ability_enabled']) {
+                $workspaceItems->push(['label' => 'Mental Ability Test', 'route' => 'special-bcs.mental-ability', 'patterns' => ['special-bcs.*']]);
+                $workspaceGroups['Core Processing'][] = 'Mental Ability Test';
+            }
+            $workspaceGroups['Result Processing'] = ['Circular', 'Choice Validation', 'Choice Optimization', 'Merit', 'Allocation', 'Reporting'];
+        }
+
         $resolveWorkspaceItem = static function (array $item): array {
             $routeName = $item['route'] ?? null;
             $routeAvailable = is_string($routeName) && \Illuminate\Support\Facades\Route::has($routeName);

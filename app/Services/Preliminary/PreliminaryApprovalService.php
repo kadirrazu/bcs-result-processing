@@ -140,6 +140,11 @@ final class PreliminaryApprovalService
                 ],
             );
 
+            if (\App\Services\SpecialBcs\SpecialBcs::active()) {
+                app(\App\Services\Dependencies\DownstreamStalePropagationService::class)
+                    ->propagate('preliminary', 'The Special BCS Preliminary authority changed.');
+            }
+
             return $batch->refresh();
         } catch (Throwable $exception) {
             $batch->update([

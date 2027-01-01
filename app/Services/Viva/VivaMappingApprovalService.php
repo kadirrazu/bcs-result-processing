@@ -76,12 +76,22 @@ final class VivaMappingApprovalService
                     $chunkInserted = 0;
                     $chunkUpdated = 0;
 
+                    $preliminary = \App\Services\SpecialBcs\SpecialBcs::active()
+                        ? VivaCandidateAuthority::query()->whereIn('registration_id', $registrationIds)->pluck('user_id', 'registration_id')
+                        : null;
+                    if ($preliminary !== null && ! VivaCandidateAuthority::ready()) {
+                        throw new \RuntimeException('Finalize Preliminary before approving Special Viva mapping.');
+                    }
+
                     foreach ($rows as $row) {
                         if ($row->registration_id === null) {
                             continue;
                         }
 
                         $registrationId = (int) $row->registration_id;
+                        if ($preliminary !== null && (string) $preliminary->get($registrationId) !== (string) $row->user_id) {
+                            throw new \RuntimeException('The Preliminary-qualified population changed. Revalidate this Viva mapping.');
+                        }
                         if ($existingRegistrationIds->has($registrationId)) {
                             $chunkUpdated++;
                         } else {

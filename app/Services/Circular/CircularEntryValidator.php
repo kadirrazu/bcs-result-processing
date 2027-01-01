@@ -44,7 +44,7 @@ final class CircularEntryValidator
         $bachelorCodes = $this->normalizeCodes($data['bachelor_subject_codes'] ?? []);
         $prsCodes = $this->normalizeCodes($data['prs_codes'] ?? []);
 
-        if ($resolved && $resolved['cadre_type'] === 'GG' && ($bachelorCodes !== [] || $prsCodes !== [])) {
+        if ($resolved && $resolved['cadre_type'] === 'GG' && ! \App\Services\SpecialBcs\SpecialBcs::active() && ($bachelorCodes !== [] || $prsCodes !== [])) {
             $errors[] = 'General (GG) circular rows cannot contain bachelor subject or PRS restrictions.';
         }
 
@@ -52,7 +52,7 @@ final class CircularEntryValidator
             if ($bachelorCodes === []) {
                 $errors[] = 'Technical (TT) circular rows require at least one bachelor subject code.';
             }
-            if ($prsCodes === []) {
+            if ($prsCodes === [] && ! \App\Services\SpecialBcs\SpecialBcs::active()) {
                 $errors[] = 'Technical (TT) circular rows require at least one PRS code.';
             }
         }

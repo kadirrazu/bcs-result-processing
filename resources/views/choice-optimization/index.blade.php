@@ -6,7 +6,7 @@
         <div class="row align-items-center">
             <div class="col">
                 <h2 class="page-title">Choice Optimization</h2>
-                <div class="text-secondary">Mandatory Allocation-ready Choice generation layer. Historical sources are optional per run; Written-track Filter always runs last.</div>
+                <div class="text-secondary">Mandatory Allocation-ready Choice generation layer. Historical sources are optional per run. @unless(\App\Services\SpecialBcs\SpecialBcs::active()) Written-track Filter runs last. @endunless</div>
             </div>
         </div>
     </div>
@@ -20,7 +20,7 @@
                     <div class="card-body">
                         <div class="mb-3"><span class="badge bg-green-lt">MANDATORY</span></div>
                         <p class="text-secondary mb-2">Choice Optimization always produces the finalized Allocation-ready Choice.</p>
-                        <div class="small"><strong>Written-track Filter:</strong> mandatory, cannot be disabled, and always runs after all selected historical optimization.</div>
+                        @unless(\App\Services\SpecialBcs\SpecialBcs::active())<div class="small"><strong>Written-track Filter:</strong> mandatory, cannot be disabled, and always runs after all selected historical optimization.</div>@endunless
                         <div class="small mt-2"><strong>Historical sources:</strong> selected independently for each run.</div>
                     </div>
                 </div>
@@ -330,7 +330,7 @@
                         </div>
                     </div>
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
-                        <span class="text-secondary small">Written-track Filter — mandatory / runs last</span>
+                        @unless(\App\Services\SpecialBcs\SpecialBcs::active())<span class="text-secondary small">Written-track Filter — mandatory / runs last</span>@endunless
                         <button class="btn btn-outline-primary" type="submit" data-optimization-submit @disabled($runBusy || !($selectedBinding['can_process'] ?? false))>
                             {{ $runBusy ? 'Processing…' : ($historicalOptimizationRows > 0 ? 'Re-process Optimization' : 'Process Optimization') }}
                         </button>
@@ -442,7 +442,7 @@
 
                 <div class="alert alert-info mt-3 mb-0">
                     <strong>Consolidated snapshot:</strong> {{ number_format($consolidatedHistoricalCount) }} candidate + previous BCS key(s).
-                    All selected Previous BCS + Google Form recommendations are de-duplicated with provenance preserved; the earliest/highest-preference exact match defines one historical cutoff. Written-track filtering is applied only afterward.
+                    All selected Previous BCS + Google Form recommendations are de-duplicated with provenance preserved; the earliest/highest-preference exact match defines one historical cutoff. @unless(\App\Services\SpecialBcs\SpecialBcs::active()) Written-track filtering is applied only afterward. @endunless
                     @if($setting->google_form_enabled === false) Google Form = NO, so only confirmed Previous BCS Repository recommendations participate. @endif
                 </div>
 
